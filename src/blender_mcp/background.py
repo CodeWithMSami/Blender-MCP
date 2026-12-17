@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -30,10 +31,28 @@ import sys
 import traceback
 
 arguments = sys.argv[sys.argv.index("--") + 1:]
-source_path, result_path = arguments[0], arguments[1]
+source_path, result_path, progress_path = arguments[0], arguments[1], arguments[2]
 with open(source_path, "r", encoding="utf-8") as source_file:
     source = source_file.read()
 namespace = {"bpy": bpy, "math": math, "json": json, "__name__": "__blender_mcp_cli__"}
+
+def mcp_progress(fraction, message=""):
+    """Report optional progress to the Blender MCP job poller."""
+    try:
+        fraction = float(fraction)
+    except (TypeError, ValueError):
+        raise ValueError("progress fraction must be numeric")
+    if not math.isfinite(fraction):
+        raise ValueError("progress fraction must be finite")
+    fraction = max(0.0, min(1.0, fraction))
+    payload = {"progress": fraction, "message": str(message)[:1000]}
+    temporary_path = progress_path + ".tmp"
+    with open(temporary_path, "w", encoding="utf-8") as progress_file:
+        json.dump(payload, progress_file, separators=(",", ":"))
+    import os
+    os.replace(temporary_path, progress_path)
+
+namespace["mcp_progress"] = mcp_progress
 
 def json_safe(value, depth=0):
     if value is None or isinstance(value, (str, bool, int)):
@@ -131,6 +150,8 @@ def execute_background_code(
     blender_executable: str | None = None,
     timeout_seconds: int = 120,
     _require_opt_in: bool = True,
+    _process_started=None,
+    _progress_path: str | None = None,
 ) -> dict[str, Any]:
     """Execute code in a background Blender process without saving the file automatically."""
     enabled = os.environ.get(BACKGROUND_EXECUTION_ENV, "").strip().lower()
@@ -153,6 +174,7 @@ def execute_background_code(
         code_path = temporary_path / "user_code.py"
         runner_path = temporary_path / "runner.py"
         result_path = temporary_path / "result.json"
+        progress_path = Path(_progress_path) if _progress_path else temporary_path / "progress.json"
         code_path.write_text(code, encoding="utf-8")
         runner_path.write_text(_RUNNER_TEMPLATE, encoding="utf-8")
         command = [
@@ -167,6 +189,7 @@ def execute_background_code(
             "--",
             str(code_path),
             str(result_path),
+            str(progress_path),
         ]
 
         try:
@@ -186,6 +209,8 @@ def execute_background_code(
         stderr_thread = threading.Thread(target=stderr_capture.drain, args=(process.stderr,), daemon=True)
         stdout_thread.start()
         stderr_thread.start()
+        if _process_started:
+            _process_started(process)
         try:
             process.wait(timeout=timeout)
         except subprocess.TimeoutExpired as exc:

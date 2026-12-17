@@ -74,7 +74,7 @@ class BackgroundExecutionTests(unittest.TestCase):
             self.assertIn("--disable-autoexec", command)
             self.assertIn("--python-exit-code", command)
             self.assertIn("--python", command)
-            return _FakeProcess(result_path=Path(command[-1]))
+            return _FakeProcess(result_path=Path(command[-2]))
 
         with patch.object(background.subprocess, "Popen", side_effect=launch):
             response = execute_background_code(
@@ -99,7 +99,7 @@ class BackgroundExecutionTests(unittest.TestCase):
         executable = self._fake_blender()
 
         def launch(command, **_kwargs):
-            return _FakeProcess(result_path=Path(command[-1]), stdout=b"x" * 150_000)
+            return _FakeProcess(result_path=Path(command[-2]), stdout=b"x" * 150_000)
 
         with patch.object(background.subprocess, "Popen", side_effect=launch):
             response = execute_background_code(
@@ -133,7 +133,7 @@ class BackgroundExecutionTests(unittest.TestCase):
         executable = self._fake_blender()
 
         def launch(command, **_kwargs):
-            result_path = Path(command[-1])
+            result_path = Path(command[-2])
             result_path.write_text(
                 '{"blender_version":"test-version","result":{"object_count":2}}',
                 encoding="utf-8",
