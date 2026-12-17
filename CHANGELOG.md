@@ -2,6 +2,12 @@
 
 Notable changes are recorded here. This project follows Semantic Versioning; release tags use the form `vMAJOR.MINOR.PATCH`.
 
+## [0.3.1] - 2026-12-17
+
+- Document the required feature → dev → docs → dev → main development flow.
+- Require branch-list and working-tree checks before branch operations.
+- Clarify the feature implementation, testing, fixes, documentation, and publishing sequence.
+
 ## [0.3.0] - 2026-12-17
 
 - Add opt-in `execute_blender_code` for Python in the connected Blender session.

@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "addon" / "blender_mcp_bridge"
 OUTPUT = ROOT / "dist"
 ADDON_NAME = "blender_mcp_bridge"
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 
 
 def add_file(archive: ZipFile, source: Path, archive_name: str) -> None:
