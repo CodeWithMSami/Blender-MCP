@@ -5,6 +5,7 @@ Notable changes are recorded here. This project follows Semantic Versioning; rel
 ## [0.2.1] - 2026-12-17
 
 - Add comprehensive architecture, installation, tool, protocol, operations, security, and compatibility documentation.
+- Add a developer guide for extending MCP tools, the socket protocol, and add-on lifecycle code.
 - Define a local Git Flow workflow and release/versioning rules.
 - No MCP tool or socket behavior changes in this documentation release.
 

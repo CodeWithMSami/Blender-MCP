@@ -41,6 +41,7 @@ There is no arbitrary script runner, delete operation, or screenshot tool in thi
 ## Documentation
 
 - [Architecture and request lifecycle](docs/architecture.md)
+- [Developer guide](docs/development.md)
 - [Installation and first run](docs/installation.md)
 - [MCP tool reference](docs/tool-reference.md)
 - [Local socket protocol](docs/protocol.md)
