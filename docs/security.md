@@ -10,6 +10,8 @@ The default MCP server exposes scene inspection and explicit object operations. 
 
 When enabled, Python runs unsandboxed inside Blender with access to `bpy` and the normal Python environment. It can change or delete scene data, read or write files, access the network, or hang Blender. Output is bounded, but execution itself has no sandbox or safe interruption. Only enable it for trusted MCP clients and run code when the user explicitly asks.
 
+Background file summary opens the selected `.blend` file with Blender's `--disable-autoexec` option and runs a fixed read-only query without saving. `execute_blender_code_for_cli` is a separate unsandboxed capability; it is disabled unless the MCP server environment contains `BLENDER_MCP_ALLOW_BACKGROUND_PYTHON=1`. When enabled, its Python can modify data and files, save the `.blend` file explicitly, or access the network. The runner kills its Blender process on timeout, but this is not a Python sandbox. Set `BLENDER_EXECUTABLE` or pass an executable path to select the Blender binary. Blender documents its command-line Python, auto-execution, and argument-passing options in the [official command-line reference](https://docs.blender.org/manual/en/3.0/advanced/command_line/arguments.html).
+
 ## Data handling
 
 - Scene data returned by tools includes object names, types, and transforms. Treat those values as potentially sensitive project information.

@@ -2,6 +2,8 @@
 
 This describes the internal transport between `src/blender_mcp/bridge.py` and the Blender add-on. MCP clients should use MCP tools rather than call this socket directly.
 
+Background file tools (`execute_blender_code_for_cli` and `get_blendfile_summary_datablocks`) do not use this socket. The MCP server starts a separate Blender process with `--background`, opens the selected `.blend` file, runs a temporary script, and collects bounded stdout/stderr plus a structured result file. These calls have a separate process timeout and do not save the file automatically.
+
 ## Transport contract
 
 - Address: `127.0.0.1:9876` by default.
