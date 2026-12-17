@@ -2,6 +2,13 @@
 
 Notable changes are recorded here. This project follows Semantic Versioning; release tags use the form `vMAJOR.MINOR.PATCH`.
 
+## [0.4.0] - 2026-12-17
+
+- Add background `.blend` Python execution with a separate environment opt-in, timeout, and bounded logs.
+- Add a background `.blend` data-block summary that does not save the file.
+- Name add-on archives with the bridge version and Blender major version.
+- Add tests for background process validation, timeout, output bounds, and tool registration.
+
 ## [0.3.1] - 2026-12-17
 
 - Document the required feature → dev → docs → dev → main development flow.

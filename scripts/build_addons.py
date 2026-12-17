@@ -8,7 +8,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "addon" / "blender_mcp_bridge"
 OUTPUT = ROOT / "dist"
 ADDON_NAME = "blender_mcp_bridge"
-VERSION = "0.3.1"
+VERSION = "0.4.0"
+LEGACY_BLENDER_MAJOR = 3
+EXTENSION_BLENDER_MAJOR = 4
 
 
 def add_file(archive: ZipFile, source: Path, archive_name: str) -> None:
@@ -26,12 +28,12 @@ def main() -> None:
     OUTPUT.mkdir(exist_ok=True)
 
     # Blender 3.x installs legacy add-ons as a Python package directory.
-    legacy_zip = OUTPUT / f"{ADDON_NAME}-{VERSION}-blender3.zip"
+    legacy_zip = OUTPUT / f"{ADDON_NAME}-{VERSION}-blender-{LEGACY_BLENDER_MAJOR}.zip"
     with ZipFile(legacy_zip, "w", ZIP_DEFLATED) as archive:
         add_package(archive, SOURCE, ADDON_NAME)
 
     # Blender 4.2+ installs extensions from a ZIP with manifest and entry point at root.
-    extension_zip = OUTPUT / f"{ADDON_NAME}-{VERSION}.zip"
+    extension_zip = OUTPUT / f"{ADDON_NAME}-{VERSION}-blender-{EXTENSION_BLENDER_MAJOR}.zip"
     with ZipFile(extension_zip, "w", ZIP_DEFLATED) as archive:
         add_package(archive, SOURCE, "")
         add_file(archive, SOURCE / "blender_manifest.toml", "blender_manifest.toml")

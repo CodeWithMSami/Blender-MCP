@@ -21,7 +21,7 @@ The custom build supports opt-in Python execution in the interactive session and
 | ID | Group | Proposed branch | Scope from the official project | Dependencies / notes |
 | --- | --- | --- | --- | --- |
 | F01 | Interactive Python execution | `feature/python-execution` | Add `execute_blender_code` for code in the connected interactive Blender session. | Implemented in v0.3.0. Disabled by default, opt-in through add-on settings, bounded input/output, and documented as unsandboxed. |
-| F02 | Background and file-based operations | `feature/background-blendfile` | Add `execute_blender_code_for_cli` and `get_blendfile_summary_datablocks` for `.blend` files opened in a background Blender process. | Implemented on `feature/background-blendfile` and integrated in `dev`; planned for v0.4.0. Python execution needs `BLENDER_MCP_ALLOW_BACKGROUND_PYTHON=1`; the summary is read-only. |
+| F02 | Background and file-based operations | `feature/background-blendfile` | Add `execute_blender_code_for_cli` and `get_blendfile_summary_datablocks` for `.blend` files opened in a background Blender process. | Implemented in v0.4.0. Python execution needs `BLENDER_MCP_ALLOW_BACKGROUND_PYTHON=1`; the summary is read-only. |
 | F03 | Scene and object analysis | `feature/scene-analysis` | Add detailed object summaries, collection/object hierarchy, broader data-block details, and scene use-case guesses (`get_object_detail_summary`, `get_objects_summary`, `get_blendfile_summary_usage_guess`). | Builds on the basic interactive summary/list and F02 background data-block counts. Keep responses bounded for large scenes. |
 | F04 | Blend-file diagnostics | `feature/blendfile-diagnostics` | Report missing external references, linked-library trees, and blend-file path/save/age/backup information. Include background variants where appropriate. | Read-only file inspection first; explicitly define path handling and whether any file is opened or changed. |
 | F05 | Rendering | `feature/rendering` | Add full render output and thumbnail rendering (`render_viewport_to_path`, `render_thumbnail_to_path`). | Define destination policy, output overwrite behavior, render timeout/progress, and restoration of temporary render settings. |
@@ -43,7 +43,7 @@ Implement one feature branch at a time using [the required workflow](git-workflo
 
 | Order | Feature | Branch | Status |
 | --- | --- | --- | --- |
-| 1 | Background `.blend` execution and file summaries (F02) | `feature/background-blendfile` | Implemented and integrated in `dev`; docs and release are in progress. |
+| 1 | Background `.blend` execution and file summaries (F02) | `feature/background-blendfile` | Implemented in v0.4.0. |
 | 2 | Long-job progress, polling, and cancellation (F13) | `feature/job-progress` | Planned. |
 | 3 | Render outputs (F05) | `feature/rendering` | Planned. |
 | 4 | Viewport screenshots and layout snapshots (F06) | `feature/screenshots` | Planned. |

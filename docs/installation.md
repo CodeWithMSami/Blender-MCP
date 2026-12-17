@@ -19,8 +19,8 @@ This writes two packages under `dist/`:
 
 | Blender version | Package | Install route |
 | --- | --- | --- |
-| 3.x | `dist/blender_mcp_bridge-0.3.1-blender3.zip` | **Edit → Preferences → Add-ons → Install…** |
-| 4.2+ | `dist/blender_mcp_bridge-0.3.1.zip` | **Edit → Preferences → Get Extensions → Install from Disk** |
+| 3.x | `dist/blender_mcp_bridge-0.4.0-blender-3.zip` | **Edit → Preferences → Add-ons → Install…** |
+| 4.2+ | `dist/blender_mcp_bridge-0.4.0-blender-4.zip` | **Edit → Preferences → Get Extensions → Install from Disk** |
 
 Enable **Blender MCP Bridge** after installation. The listener starts automatically when **Run when enabled** is on. In the 3D View, press **N** and open the **MCP** tab to see its status and controls.
 
