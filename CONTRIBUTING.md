@@ -9,7 +9,7 @@
 
 ## Branches, commits, and releases
 
-Follow the [Git workflow](docs/git-workflow.md) for branch names, commit subjects, merge flow, SemVer, and tags. Use the [release checklist](docs/release-checklist.md) before promoting `dev` to `main`.
+Follow the [Git workflow](docs/git-workflow.md) for every change: check existing branches first, implement on `feature/<name>`, test and fix, merge into `dev`, document on `docs/<name>`, merge docs into `dev`, then promote `dev` to `main`. Push reviewed branches and release tags to `origin`. Use the [release checklist](docs/release-checklist.md) before promoting `dev` to `main`.
 
 ## Documentation expectations
 
