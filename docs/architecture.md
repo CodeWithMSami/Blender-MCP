@@ -35,7 +35,7 @@ flowchart LR
 5. A persistent `bpy.app.timers` callback drains the queue on Blender's main thread and invokes the allow-listed handler.
 6. The response is sent to the MCP process, which returns it to the host.
 
-Background tools take a separate path: the MCP server resolves a Blender executable and starts it with `--background`, `--disable-autoexec`, the selected `.blend` file, and a temporary runner script. A read-only summary runs a fixed script. Arbitrary background Python also requires `BLENDER_MCP_ALLOW_BACKGROUND_PYTHON=1`. The child process does not save the file automatically; it is killed if its configured timeout expires.
+Background tools take a separate path: the MCP server resolves a Blender executable and starts it with `--background`, `--disable-autoexec`, the selected `.blend` file, and a temporary runner script. A read-only summary runs a fixed script. Arbitrary background Python requires the shared **Allow background Python** setting, which defaults off. The child process does not save the file automatically; it is killed if cancelled or if its configured timeout expires.
 
 This split keeps Blender data access on the main thread while allowing socket I/O to wait independently. Blender must remain open and the add-on must remain enabled for tool calls to succeed.
 

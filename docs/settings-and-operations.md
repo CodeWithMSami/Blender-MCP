@@ -2,10 +2,10 @@
 
 ## Settings file
 
-The add-on stores its persisted settings in `mcp-settings.json` beneath Blender's user configuration directory:
+The MCP server and Blender add-on share a persisted `mcp-settings.json` in the user's application configuration directory:
 
 ```text
-<Blender CONFIG user directory>/blender_mcp_bridge/mcp-settings.json
+<user config directory>/blender_mcp_bridge/mcp-settings.json
 ```
 
 Current schema:
@@ -13,11 +13,13 @@ Current schema:
 ```json
 {
   "auto_run": true,
-  "keep_alive": true
+  "keep_alive": true,
+  "allow_python_execution": false,
+  "allow_background_python": false
 }
 ```
 
-Unknown keys are ignored. Missing keys use defaults. Invalid or unreadable JSON is logged to Blender's console and defaults are used. The file is written atomically through a temporary file and `os.replace` when settings change.
+On Linux the directory uses `$XDG_CONFIG_HOME` or `~/.config`; on macOS it is `~/Library/Application Support`; on Windows it uses `%APPDATA%`. Existing add-on settings in Blender's version-specific configuration folder are imported on first launch. Unknown keys are ignored. Missing values use safe defaults. The add-on writes changes atomically; the MCP server reads the background Python permission each time an execution starts.
 
 ## Controls
 
@@ -30,6 +32,7 @@ The same controls appear in the Blender MCP sidebar and the add-on's Preferences
 | **Run** | Set the desired state to running and start the listener. |
 | **Stop** | Stop the listener until Run is selected or the add-on is enabled again with auto-run on. |
 | **Restart** | Stop and immediately rebind the listener using the current settings. |
+| **Allow background Python** | Permit arbitrary code in separate background Blender processes. Default: off. This is shared with the MCP server and is unsandboxed. |
 
 The listener is managed by add-on lifecycle state and a persistent Blender timer. The sidebar is only a status/control surface. It is safe to close the sidebar while the add-on remains enabled.
 

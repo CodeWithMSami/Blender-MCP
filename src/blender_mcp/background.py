@@ -12,12 +12,13 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from blender_mcp.settings import load_settings
+
 
 MAX_CODE_BYTES = 100_000
 MAX_OUTPUT_CHARS = 100_000
 MIN_TIMEOUT_SECONDS = 1
 MAX_TIMEOUT_SECONDS = 3600
-BACKGROUND_EXECUTION_ENV = "BLENDER_MCP_ALLOW_BACKGROUND_PYTHON"
 
 
 class BackgroundBlenderError(RuntimeError):
@@ -154,11 +155,11 @@ def execute_background_code(
     _progress_path: str | None = None,
 ) -> dict[str, Any]:
     """Execute code in a background Blender process without saving the file automatically."""
-    enabled = os.environ.get(BACKGROUND_EXECUTION_ENV, "").strip().lower()
-    if _require_opt_in and enabled not in {"1", "true", "yes", "on"}:
+    enabled = load_settings()["allow_background_python"]
+    if _require_opt_in and not enabled:
         raise PermissionError(
-            "Background Python execution is disabled. Set "
-            f"{BACKGROUND_EXECUTION_ENV}=1 in the MCP server environment to enable it."
+            "Background Python execution is disabled. Enable 'Allow background Python' "
+            "in Blender MCP add-on Preferences or in the shared mcp-settings.json settings file."
         )
     if not isinstance(code, str) or not code.strip():
         raise ValueError("code must be a non-empty Python string.")
