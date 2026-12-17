@@ -1,0 +1,56 @@
+# Blender Lab MCP feature roadmap
+
+This backlog tracks capabilities from Blender Lab's official [MCP Server page](https://www.blender.org/lab/mcp-server/) and [official source/tool list](https://projects.blender.org/lab/blender_mcp/src/branch/main/readme_tools.rst) that we may add to this separate custom MCP project. The official source list can change; recheck it when starting a feature.
+
+The roadmap groups related capabilities, but each item has its own proposed `feature/<name>` branch so work can be implemented and reviewed one capability at a time.
+
+## Current custom-build baseline
+
+These capabilities are already in our project and are not backlog items:
+
+- MCP stdio server and local socket connection to the Blender add-on.
+- `get_scene_summary` and `list_scene_objects` for basic read-only scene inspection.
+- `create_cube` and `move_object` for limited, typed scene changes.
+- Add-on auto-run, keep-alive/restart, Run/Stop controls, and persisted settings.
+- Blender 3.x legacy add-on package and Blender 4.2+ extension package.
+
+The custom build does not execute arbitrary Python, render, return screenshots, search Blender documentation, or navigate the Blender interface yet.
+
+## Planned groups
+
+| ID | Group | Proposed branch | Scope from the official project | Dependencies / notes |
+| --- | --- | --- | --- | --- |
+| F01 | Interactive Python execution | `feature/python-execution` | Add `execute_blender_code` for code in the connected interactive Blender session. | High-risk capability. Agree on user approval, code visibility, output limits, and recovery behavior before implementation. The official page warns that generated code is not guarded. |
+| F02 | Background and file-based operations | `feature/background-blendfile` | Add CLI/background counterparts, including `execute_blender_code_for_cli` and file-summary operations that open a `.blend` file in a background Blender process. | Define Blender executable selection, file access boundaries, timeouts, and resource cleanup. Background mode is synchronous and does not provide interactive UI behavior. |
+| F03 | Scene and object analysis | `feature/scene-analysis` | Add data-block summaries, detailed object summaries, collection/object hierarchy, and scene use-case guesses (`get_blendfile_summary_datablocks`, `get_object_detail_summary`, `get_objects_summary`, `get_blendfile_summary_usage_guess`). | Builds on existing basic summary/list tools. Keep responses bounded for large scenes. |
+| F04 | Blend-file diagnostics | `feature/blendfile-diagnostics` | Report missing external references, linked-library trees, and blend-file path/save/age/backup information. Include background variants where appropriate. | Read-only file inspection first; explicitly define path handling and whether any file is opened or changed. |
+| F05 | Rendering | `feature/rendering` | Add full render output and thumbnail rendering (`render_viewport_to_path`, `render_thumbnail_to_path`). | Define destination policy, output overwrite behavior, render timeout/progress, and restoration of temporary render settings. |
+| F06 | Screenshots and UI snapshots | `feature/screenshots` | Return an area or full-window screenshot as image content and expose a JSON description of the Blender window layout/selection. | Interactive Blender only. Specify image-size limits and image payload handling. |
+| F07 | Blender interface navigation | `feature/ui-navigation` | Switch workspaces by name or area type and focus the 3D View on an object or its data block. | Interactive Blender only; fail clearly when the requested workspace, area, object, or data block is absent. |
+| F08 | Blender Python API reference | `feature/api-docs` | Add identifier-based API lookup and full-text search over bundled API docs (`get_python_api_docs`, `search_api_docs`). | Bundle or resolve documentation versions that match the running Blender version. |
+| F09 | Blender manual search | `feature/manual-search` | Add full-text search over bundled Blender user manual content (`search_manual_docs`). | Return source section/title and a useful excerpt; keep manual version aligned with Blender releases. |
+| F10 | Connection controls | `feature/connection-management` | Add configurable host/port, optional auto-start, active/idle polling intervals, client timeout eviction, and preference-panel start/stop controls. | Our baseline already has fixed loopback, auto-run, keep-alive, and Run/Stop/Restart. Preserve loopback defaults and update both MCP client and add-on settings together. |
+| F11 | LLM usage instructions | `feature/prompt-context` | Add concise server instructions/prompts and document how tool results and available Blender docs should guide the model. | Keep instructions accurate, scoped, and consistent with actual tools. Avoid claiming unsupported capabilities. |
+| F12 | Distribution and client setup | `feature/mcpb-packaging` | Add a portable `.mcpb` bundle and documented setup for compatible MCP clients, alongside the current source/stdio setup. | Package dependency/version checks and platform-specific launch behavior; keep the local Codex setup working. |
+
+The official source advertises Python execution, scene inspection, rendering, interface navigation, API/manual documentation access, and an add-on/MCP-server split. Its generated tool list gives the operation-level names and background variants. Those details are the source for the scopes above; the proposed branch groupings are our project plan, not Blender's own roadmap.
+
+## Implementation order
+
+No order is preselected. Choose an ID and its proposed branch when ready. Each feature branch will start from the latest `dev`, contain one focused capability, and merge to `dev` before the next feature starts. This avoids creating empty branches that become stale as `dev` advances.
+
+Before each feature begins, record:
+
+1. The requested scope and out-of-scope behavior.
+2. MCP tool names, input/output schemas, and whether a tool changes Blender state.
+3. Add-on behavior and Blender-version compatibility target.
+4. Error handling, permissions, and output limits.
+5. Acceptance checks and documentation updates.
+
+## Safety and compatibility decisions
+
+- Arbitrary Python execution is not present in our custom server. Decide its trust and approval model before F01; the official implementation warns that generated code may delete data or transmit it externally.
+- Separate interactive-only operations (screenshots/navigation) from background-safe operations.
+- Keep all Blender data access on Blender's main thread for interactive requests.
+- Preserve the existing tool set unless a deliberate compatibility change is approved and versioned.
+- Record actual Blender versions used for acceptance checks; do not infer tested support from the add-on manifest alone.
