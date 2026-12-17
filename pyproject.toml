@@ -1,0 +1,17 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "blender-mcp-bridge"
+version = "0.2.1"
+description = "A local MCP server and Blender add-on connected over a loopback socket."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["mcp>=2.0,<3.0"]
+
+[project.scripts]
+blender-mcp = "blender_mcp.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/blender_mcp"]

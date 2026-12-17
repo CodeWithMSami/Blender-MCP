@@ -1,0 +1,13 @@
+schema_version = "1.0.0"
+id = "blender_mcp_bridge"
+version = "0.2.1"
+name = "Blender MCP Bridge"
+tagline = "Connect Blender to a local MCP server"
+maintainer = "Blender MCP project"
+type = "add-on"
+blender_version_min = "4.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+network = "Accept local MCP tool requests from the loopback interface"
+files = "Save bridge settings in Blender's user config folder"

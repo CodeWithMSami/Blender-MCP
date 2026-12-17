@@ -1,0 +1,20 @@
+# Changelog
+
+Notable changes are recorded here. This project follows Semantic Versioning; release tags use the form `vMAJOR.MINOR.PATCH`.
+
+## [0.2.1] - 2026-12-17
+
+- Add comprehensive architecture, installation, tool, protocol, operations, security, and compatibility documentation.
+- Define a local Git Flow workflow and release/versioning rules.
+- No MCP tool or socket behavior changes in this documentation release.
+
+## [0.2.0] - 2026-12-17
+
+- Add persistent add-on runtime management with auto-run, keep-alive, Run/Stop, and Restart controls.
+- Persist add-on settings in Blender's user configuration directory.
+- Add matching controls to the MCP sidebar and add-on Preferences.
+
+## [0.1.0] - 2026-12-17
+
+- Initial local Blender MCP server and add-on bridge.
+- Add scene summary, object listing, cube creation, and object movement tools.
