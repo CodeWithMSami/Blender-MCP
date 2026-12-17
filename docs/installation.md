@@ -45,7 +45,13 @@ Codex stores user MCP configuration in `~/.codex/config.toml`. Add the following
 command = "/absolute/path/to/Blender_MCP/.venv/bin/blender-mcp"
 args = []
 cwd = "/absolute/path/to/Blender_MCP"
+# Optional: needed for background file tools if Blender is not on PATH.
+env = { BLENDER_EXECUTABLE = "/absolute/path/to/blender" }
+# Add only if you want to enable arbitrary code in background Blender.
+# env = { BLENDER_MCP_ALLOW_BACKGROUND_PYTHON = "1" }
 ```
+
+If both environment variables are needed, combine them into one `env` table. The background file summary only requires `BLENDER_EXECUTABLE`; arbitrary background code also requires `BLENDER_MCP_ALLOW_BACKGROUND_PYTHON=1`.
 
 The MCP server is a stdio process; the host starts it. Restart Codex after saving the configuration. Codex also supports adding a local server through its MCP server settings screen.
 

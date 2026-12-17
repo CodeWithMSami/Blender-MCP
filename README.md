@@ -2,7 +2,7 @@
 
 A local Model Context Protocol server for Blender 3.0 and newer. The MCP process runs outside Blender; a Blender add-on owns the local scene bridge and keeps Blender API access on Blender's main thread.
 
-The listener binds to `127.0.0.1:9876` and exposes scene operations plus opt-in Python execution. Python execution is disabled by default; when enabled, code runs unsandboxed inside Blender. The current release is **0.3.1**.
+The server provides typed interactive scene tools, opt-in Python execution in the open Blender session, and background `.blend` file tools. Interactive Python is disabled in the add-on by default. Background arbitrary Python is separately disabled until `BLENDER_MCP_ALLOW_BACKGROUND_PYTHON=1` is set. Both execution modes are unsandboxed. The current development version is **0.3.1**; the background feature is integrated in `dev` for the next minor release.
 
 ## Quick start
 
@@ -35,8 +35,11 @@ For Windows paths, use `.venv\\Scripts\\python.exe` and `.venv\\Scripts\\blender
 - `list_scene_objects` — read object names, types, and transforms.
 - `create_cube` — create a cube with bounded size and location values.
 - `move_object` — set the location of a named object.
+- `execute_blender_code` — opt-in Python execution in the open Blender session.
+- `execute_blender_code_for_cli` — opt-in Python execution against a `.blend` file in a separate background Blender process.
+- `get_blendfile_summary_datablocks` — read scene and major data-block counts from a `.blend` file in background mode.
 
-There is no arbitrary script runner, delete operation, or screenshot tool in this release.
+Background execution requires a Blender executable. Pass its path to the tool or set `BLENDER_EXECUTABLE` in the MCP server environment. It does not save the file automatically. See [security](docs/security.md) and the [tool reference](docs/tool-reference.md) before enabling arbitrary code.
 
 ## Documentation
 
