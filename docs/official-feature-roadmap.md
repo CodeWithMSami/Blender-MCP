@@ -44,7 +44,7 @@ Implement one feature branch at a time using [the required workflow](git-workflo
 | Order | Feature | Branch | Status |
 | --- | --- | --- | --- |
 | 1 | Background `.blend` execution and file summaries (F02) | `feature/background-blendfile` | Implemented in v0.4.0. |
-| 2 | Long-job progress, polling, and cancellation (F13) | `feature/job-progress` | Implemented; integrated into dev, pending v0.5.0 release. |
+| 2 | Long-job progress, polling, and cancellation (F13) | `feature/job-progress` | Implemented in v0.5.0. |
 | 3 | Render outputs (F05) | `feature/rendering` | Planned. |
 | 4 | Viewport screenshots and layout snapshots (F06) | `feature/screenshots` | Planned. |
 | 5 | Per-run code review and approval (F14) | `feature/python-approval` | Planned. |

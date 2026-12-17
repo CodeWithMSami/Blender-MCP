@@ -20,7 +20,7 @@ from .settings import SETTINGS, STATE, load_settings, save_settings
 bl_info = {
     "name": "Blender MCP Bridge",
     "author": "Blender MCP project",
-    "version": (0, 4, 0),
+    "version": (0, 5, 0),
     "blender": (3, 0, 0),
     "location": "3D View > Sidebar > MCP",
     "description": "Run and manage the local Blender MCP bridge",

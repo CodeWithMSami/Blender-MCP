@@ -2,6 +2,15 @@
 
 Notable changes are recorded here. This project follows Semantic Versioning; release tags use the form `vMAJOR.MINOR.PATCH`.
 
+## [0.5.0] - 2026-12-17
+
+- Add asynchronous background Blender jobs with progress reporting, status polling, timeout, cancellation, and bounded job retention.
+- Add a shared `allow_background_python` setting, disabled by default, exposed in Blender MCP Preferences and the sidebar.
+- Remove the environment-variable opt-in for background Python and migrate existing add-on settings to a version-independent shared file.
+- Launch background Blender with factory startup so user add-ons do not load in isolated jobs.
+- Verify background summaries, Python execution, progress, completion, and cancellation with Blender 3.6.23.
+- Test worker startup failures, malformed progress data, settings defaults, and opt-in behavior.
+
 ## [0.4.0] - 2026-12-17
 
 - Add background `.blend` Python execution with a separate environment opt-in, timeout, and bounded logs.
