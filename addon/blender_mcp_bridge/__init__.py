@@ -39,7 +39,13 @@ _settings_path = ""
 
 def _load_settings():
     global _settings_path
+    # Keep startup compatible if Blender retained an older settings.py during an update.
+    defaults = getattr(addon_settings, "DEFAULT_SETTINGS", None)
+    if isinstance(defaults, dict):
+        defaults.setdefault("allow_background_python", False)
+    SETTINGS.setdefault("allow_background_python", False)
     load_settings()
+    SETTINGS.setdefault("allow_background_python", False)
     _settings_path = addon_settings.settings_path
     return dict(SETTINGS)
 
@@ -63,7 +69,7 @@ def _sync_preferences_from_file():
         prefs.auto_run = SETTINGS["auto_run"]
         prefs.keep_alive = SETTINGS["keep_alive"]
         prefs.allow_python_execution = SETTINGS["allow_python_execution"]
-        prefs.allow_background_python = SETTINGS["allow_background_python"]
+        prefs.allow_background_python = SETTINGS.get("allow_background_python", False)
     finally:
         STATE["loading_settings"] = False
 
