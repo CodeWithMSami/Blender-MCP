@@ -2,12 +2,12 @@
 
 A local Model Context Protocol server for Blender 3.0 and newer. The MCP process runs outside Blender; a Blender add-on owns the local scene bridge and keeps Blender API access on Blender's main thread.
 
-The server provides typed interactive scene tools, opt-in Python execution in the open Blender session, and background `.blend` file tools. Interactive Python is disabled in the add-on by default. Background arbitrary Python is separately disabled until `BLENDER_MCP_ALLOW_BACKGROUND_PYTHON=1` is set. Both execution modes are unsandboxed. The current release is **0.4.0**.
+The server provides typed interactive scene tools, opt-in Python execution in the open Blender session, and background `.blend` file tools with progress reporting and cancellation. Both interactive and background arbitrary Python are disabled by default and can be enabled in Blender MCP add-on Preferences. Both execution modes are unsandboxed. The current release is **0.5.0**.
 
 ## Quick start
 
 1. Build the matching Blender add-on archive: `python3 scripts/build_addons.py`.
-2. Install `dist/blender_mcp_bridge-0.4.0-blender-3.zip` in Blender 3.x via **Preferences → Add-ons → Install…**, or `dist/blender_mcp_bridge-0.4.0-blender-4.zip` in Blender 4.2+ via **Preferences → Get Extensions → Install from Disk**. Enable **Blender MCP Bridge**.
+2. Install `dist/blender_mcp_bridge-0.5.0-blender-3.zip` in Blender 3.x via **Preferences → Add-ons → Install…**, or `dist/blender_mcp_bridge-0.5.0-blender-4.zip` in Blender 4.2+ via **Preferences → Get Extensions → Install from Disk**. Enable **Blender MCP Bridge**.
 3. Install the server from the project root:
 
    ```bash
@@ -37,6 +37,7 @@ For Windows paths, use `.venv\\Scripts\\python.exe` and `.venv\\Scripts\\blender
 - `move_object` — set the location of a named object.
 - `execute_blender_code` — opt-in Python execution in the open Blender session.
 - `execute_blender_code_for_cli` — opt-in Python execution against a `.blend` file in a separate background Blender process.
+- `start_blender_job`, `get_blender_job_status`, `cancel_blender_job` — run and manage long background tasks; scripts can report progress with `mcp_progress(fraction, message)`.
 - `get_blendfile_summary_datablocks` — read scene and major data-block counts from a `.blend` file in background mode.
 
 Background execution requires a Blender executable. Pass its path to the tool or set `BLENDER_EXECUTABLE` in the MCP server environment. It does not save the file automatically. See [security](docs/security.md) and the [tool reference](docs/tool-reference.md) before enabling arbitrary code.

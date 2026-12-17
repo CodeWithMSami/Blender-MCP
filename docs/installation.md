@@ -19,8 +19,8 @@ This writes two packages under `dist/`:
 
 | Blender version | Package | Install route |
 | --- | --- | --- |
-| 3.x | `dist/blender_mcp_bridge-0.4.0-blender-3.zip` | **Edit → Preferences → Add-ons → Install…** |
-| 4.2+ | `dist/blender_mcp_bridge-0.4.0-blender-4.zip` | **Edit → Preferences → Get Extensions → Install from Disk** |
+| 3.x | `dist/blender_mcp_bridge-0.5.0-blender-3.zip` | **Edit → Preferences → Add-ons → Install…** |
+| 4.2+ | `dist/blender_mcp_bridge-0.5.0-blender-4.zip` | **Edit → Preferences → Get Extensions → Install from Disk** |
 
 Enable **Blender MCP Bridge** after installation. The listener starts automatically when **Run when enabled** is on. In the 3D View, press **N** and open the **MCP** tab to see its status and controls.
 
@@ -47,11 +47,9 @@ args = []
 cwd = "/absolute/path/to/Blender_MCP"
 # Optional: needed for background file tools if Blender is not on PATH.
 env = { BLENDER_EXECUTABLE = "/absolute/path/to/blender" }
-# Add only if you want to enable arbitrary code in background Blender.
-# env = { BLENDER_MCP_ALLOW_BACKGROUND_PYTHON = "1" }
 ```
 
-If both environment variables are needed, combine them into one `env` table. The background file summary only requires `BLENDER_EXECUTABLE`; arbitrary background code also requires `BLENDER_MCP_ALLOW_BACKGROUND_PYTHON=1`.
+To enable arbitrary background code, turn on **Allow background Python** in Blender MCP add-on Preferences or set `"allow_background_python": true` in the shared `mcp-settings.json`. It defaults to off. This preference is read by both the MCP server and the add-on; arbitrary Python remains unsandboxed.
 
 The MCP server is a stdio process; the host starts it. Restart Codex after saving the configuration. Codex also supports adding a local server through its MCP server settings screen.
 
