@@ -17,7 +17,7 @@ from bpy.props import BoolProperty
 bl_info = {
     "name": "Blender MCP Bridge",
     "author": "Blender MCP project",
-    "version": (0, 2, 1),
+    "version": (0, 2, 2),
     "blender": (3, 0, 0),
     "location": "3D View > Sidebar > MCP",
     "description": "Run and manage the local Blender MCP bridge",

@@ -2,6 +2,11 @@
 
 Notable changes are recorded here. This project follows Semantic Versioning; release tags use the form `vMAJOR.MINOR.PATCH`.
 
+## [0.2.2] - 2026-12-17
+
+- Add a grouped backlog of Blender Lab MCP capabilities with proposed feature branch names and implementation notes.
+- Make explicit which official capabilities are already present in the custom build and which remain planned.
+
 ## [0.2.1] - 2026-12-17
 
 - Add comprehensive architecture, installation, tool, protocol, operations, security, and compatibility documentation.
