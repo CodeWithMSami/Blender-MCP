@@ -14,13 +14,13 @@ These capabilities are already in our project and are not backlog items:
 - Add-on auto-run, keep-alive/restart, Run/Stop controls, and persisted settings.
 - Blender 3.x legacy add-on package and Blender 4.2+ extension package.
 
-The custom build does not execute arbitrary Python, render, return screenshots, search Blender documentation, or navigate the Blender interface yet.
+The custom build now supports opt-in interactive Python execution. Rendering, screenshots, Blender documentation search, and interface navigation remain planned.
 
 ## Planned groups
 
 | ID | Group | Proposed branch | Scope from the official project | Dependencies / notes |
 | --- | --- | --- | --- | --- |
-| F01 | Interactive Python execution | `feature/python-execution` | Add `execute_blender_code` for code in the connected interactive Blender session. | High-risk capability. Agree on user approval, code visibility, output limits, and recovery behavior before implementation. The official page warns that generated code is not guarded. |
+| F01 | Interactive Python execution | `feature/python-execution` | Add `execute_blender_code` for code in the connected interactive Blender session. | Implemented in v0.3.0. Disabled by default, opt-in through add-on settings, bounded input/output, and documented as unsandboxed. |
 | F02 | Background and file-based operations | `feature/background-blendfile` | Add CLI/background counterparts, including `execute_blender_code_for_cli` and file-summary operations that open a `.blend` file in a background Blender process. | Define Blender executable selection, file access boundaries, timeouts, and resource cleanup. Background mode is synchronous and does not provide interactive UI behavior. |
 | F03 | Scene and object analysis | `feature/scene-analysis` | Add data-block summaries, detailed object summaries, collection/object hierarchy, and scene use-case guesses (`get_blendfile_summary_datablocks`, `get_object_detail_summary`, `get_objects_summary`, `get_blendfile_summary_usage_guess`). | Builds on existing basic summary/list tools. Keep responses bounded for large scenes. |
 | F04 | Blend-file diagnostics | `feature/blendfile-diagnostics` | Report missing external references, linked-library trees, and blend-file path/save/age/backup information. Include background variants where appropriate. | Read-only file inspection first; explicitly define path handling and whether any file is opened or changed. |

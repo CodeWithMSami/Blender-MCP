@@ -2,12 +2,12 @@
 
 A local Model Context Protocol server for Blender 3.0 and newer. The MCP process runs outside Blender; a Blender add-on owns the local scene bridge and keeps Blender API access on Blender's main thread.
 
-The listener binds to `127.0.0.1:9876` and exposes a narrow allow-list of scene operations. It does not execute arbitrary Python source. The current release is **0.2.2**.
+The listener binds to `127.0.0.1:9876` and exposes scene operations plus opt-in Python execution. Python execution is disabled by default; when enabled, code runs unsandboxed inside Blender. The current release is **0.3.0**.
 
 ## Quick start
 
 1. Build the matching Blender add-on archive: `python3 scripts/build_addons.py`.
-2. Install `dist/blender_mcp_bridge-0.2.2-blender3.zip` in Blender 3.x via **Preferences → Add-ons → Install…**, or `dist/blender_mcp_bridge-0.2.2.zip` in Blender 4.2+ via **Preferences → Get Extensions → Install from Disk**. Enable **Blender MCP Bridge**.
+2. Install `dist/blender_mcp_bridge-0.3.0-blender3.zip` in Blender 3.x via **Preferences → Add-ons → Install…**, or `dist/blender_mcp_bridge-0.3.0.zip` in Blender 4.2+ via **Preferences → Get Extensions → Install from Disk**. Enable **Blender MCP Bridge**.
 3. Install the server from the project root:
 
    ```bash

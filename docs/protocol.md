@@ -25,7 +25,7 @@ Fields:
 | `method` | yes | An allow-listed method name. |
 | `params` | yes in current client | JSON object containing the method inputs. |
 
-Supported methods are `scene_summary`, `list_objects`, `create_cube`, and `move_object`.
+Supported methods are `scene_summary`, `list_objects`, `create_cube`, `move_object`, and `execute_python` (the latter requires the add-on's **Allow Python execution** setting).
 
 ## Success response
 
