@@ -47,11 +47,9 @@ args = []
 cwd = "/absolute/path/to/Blender_MCP"
 # Optional: needed for background file tools if Blender is not on PATH.
 env = { BLENDER_EXECUTABLE = "/absolute/path/to/blender" }
-# Add only if you want to enable arbitrary code in background Blender.
-# env = { BLENDER_MCP_ALLOW_BACKGROUND_PYTHON = "1" }
 ```
 
-If both environment variables are needed, combine them into one `env` table. The background file summary only requires `BLENDER_EXECUTABLE`; arbitrary background code also requires `BLENDER_MCP_ALLOW_BACKGROUND_PYTHON=1`.
+To enable arbitrary background code, turn on **Allow background Python** in Blender MCP add-on Preferences or set `"allow_background_python": true` in the shared `mcp-settings.json`. It defaults to off. This preference is read by both the MCP server and the add-on; arbitrary Python remains unsandboxed.
 
 The MCP server is a stdio process; the host starts it. Restart Codex after saving the configuration. Codex also supports adding a local server through its MCP server settings screen.
 

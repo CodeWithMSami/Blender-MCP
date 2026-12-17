@@ -39,7 +39,13 @@ _settings_path = ""
 
 def _load_settings():
     global _settings_path
+    # Keep startup compatible if Blender retained an older settings.py during an update.
+    defaults = getattr(addon_settings, "DEFAULT_SETTINGS", None)
+    if isinstance(defaults, dict):
+        defaults.setdefault("allow_background_python", False)
+    SETTINGS.setdefault("allow_background_python", False)
     load_settings()
+    SETTINGS.setdefault("allow_background_python", False)
     _settings_path = addon_settings.settings_path
     return dict(SETTINGS)
 
@@ -63,6 +69,7 @@ def _sync_preferences_from_file():
         prefs.auto_run = SETTINGS["auto_run"]
         prefs.keep_alive = SETTINGS["keep_alive"]
         prefs.allow_python_execution = SETTINGS["allow_python_execution"]
+        prefs.allow_background_python = SETTINGS.get("allow_background_python", False)
     finally:
         STATE["loading_settings"] = False
 
@@ -73,6 +80,7 @@ def _preferences_changed(self, context):
     SETTINGS["auto_run"] = bool(self.auto_run)
     SETTINGS["keep_alive"] = bool(self.keep_alive)
     SETTINGS["allow_python_execution"] = bool(self.allow_python_execution)
+    SETTINGS["allow_background_python"] = bool(self.allow_background_python)
     _save_settings()
     if self.auto_run and not STATE["desired_running"]:
         STATE["desired_running"] = True
@@ -227,11 +235,18 @@ class BLENDERMCP_AddonPreferences(bpy.types.AddonPreferences):
         default=False,
         update=_preferences_changed,
     )
+    allow_background_python: BoolProperty(
+        name="Allow background Python",
+        description="Allow MCP clients to run arbitrary Python in separate background Blender processes; code is unsandboxed and can modify files and blend data",
+        default=False,
+        update=_preferences_changed,
+    )
     def draw(self, context):
         layout = self.layout
         layout.prop(self, "auto_run")
         layout.prop(self, "keep_alive")
         layout.prop(self, "allow_python_execution")
+        layout.prop(self, "allow_background_python")
         _draw_controls(layout, context)
         if _settings_path:
             layout.label(text="Saved in Blender user config: mcp-settings.json", icon="FILE_TEXT")
@@ -255,6 +270,7 @@ class BLENDERMCP_PT_panel(bpy.types.Panel):
             box.prop(prefs, "auto_run")
             box.prop(prefs, "keep_alive")
             box.prop(prefs, "allow_python_execution")
+            box.prop(prefs, "allow_background_python")
         _draw_controls(layout, context)
 
 

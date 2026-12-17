@@ -62,9 +62,9 @@ Persist user-selected behavior through `SETTINGS` and `mcp-settings.json`; keep 
 - Install the edited add-on package into the Blender version being used. Rebuild archives after editing the add-on; editing source files does not update an already-installed copy.
 - Use the MCP tab's status and **Restart** control after updating the add-on.
 - Use read-only MCP tools first (`get_scene_summary`, `list_scene_objects`) before scene-changing operations.
-- `execute_blender_code` is disabled by default in add-on settings; background Python additionally requires `BLENDER_MCP_ALLOW_BACKGROUND_PYTHON=1`. Both run unsandboxed. Use them only when explicitly requested and after reviewing the code and security notes.
+- `execute_blender_code` and background Python are disabled by default in shared add-on/MCP settings. Both run unsandboxed. Use them only when explicitly requested and after reviewing the code and security notes.
 - For process-level MCP protocol inspection, run `.venv/bin/blender-mcp` from a terminal and connect an MCP Inspector or compatible host configured for stdio. Avoid running a manual server process while the normal host already manages one.
-- For background file tools, configure `BLENDER_EXECUTABLE` and explicitly set `BLENDER_MCP_ALLOW_BACKGROUND_PYTHON=1` only when arbitrary CLI code execution is intended. Verify real Blender CLI behavior separately from the process-stub unit tests.
+- For background file tools, configure `BLENDER_EXECUTABLE` and enable **Allow background Python** only when arbitrary CLI code execution is intended. Verify real Blender CLI behavior separately from the process-stub unit tests.
 
 ## Manual acceptance record
 

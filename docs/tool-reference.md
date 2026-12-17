@@ -1,6 +1,6 @@
 # MCP tool reference
 
-The server exposes seven tools. Interactive arbitrary Python execution requires the Blender add-on setting **Allow Python execution**. Background arbitrary Python execution requires `BLENDER_MCP_ALLOW_BACKGROUND_PYTHON=1` in the MCP server environment. Resources and prompts are not currently exposed.
+The server exposes ten tools. Interactive arbitrary Python execution requires the Blender add-on setting **Allow Python execution**. Background arbitrary Python execution requires **Allow background Python** in Blender MCP Preferences or `"allow_background_python": true` in the shared settings file. Resources and prompts are not currently exposed.
 
 ## `get_scene_summary`
 
@@ -64,7 +64,7 @@ Runs Python in a separate background Blender process after opening the specified
 | `blender_executable` | string or null | null | Executable path; otherwise `BLENDER_EXECUTABLE` or `blender` on `PATH` is used. |
 | `timeout_seconds` | integer | `120` | From 1 through 3600 seconds. On timeout the background Blender process is killed. |
 
-Set `BLENDER_MCP_ALLOW_BACKGROUND_PYTHON=1` in the MCP server environment to enable this tool. The result includes the Blender version, captured stdout/stderr, truncation flags, and a JSON-safe `result` value if the script assigned to `result`. Output capture is limited to 100,000 characters per stream. The response reports `saved_automatically: false`; the tool itself does not save, but user code can explicitly call Blender save operations.
+Enable **Allow background Python** to use this tool. The shared `mcp-settings.json` is read by the MCP server and Blender add-on. The result includes the Blender version, captured stdout/stderr, truncation flags, and a JSON-safe `result` value if the script assigned to `result`. Output capture is limited to 100,000 characters per stream. The response reports `saved_automatically: false`; the tool itself does not save, but user code can explicitly call Blender save operations.
 
 Example code:
 

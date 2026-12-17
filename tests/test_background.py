@@ -1,7 +1,6 @@
 """Focused tests for launching and bounding background Blender jobs."""
 
 import io
-import os
 import subprocess
 import tempfile
 import unittest
@@ -54,7 +53,7 @@ class BackgroundExecutionTests(unittest.TestCase):
         self.root = Path(self.temporary_directory.name)
         self.blend_file = self.root / "scene.blend"
         self.blend_file.write_bytes(b"test blend placeholder")
-        self.background_python = patch.dict(os.environ, {background.BACKGROUND_EXECUTION_ENV: "1"})
+        self.background_python = patch.object(background, "load_settings", return_value={"allow_background_python": True})
         self.background_python.start()
 
     def tearDown(self):
@@ -71,10 +70,11 @@ class BackgroundExecutionTests(unittest.TestCase):
 
         def launch(command, **_kwargs):
             self.assertIn("--background", command)
+            self.assertIn("--factory-startup", command)
             self.assertIn("--disable-autoexec", command)
             self.assertIn("--python-exit-code", command)
             self.assertIn("--python", command)
-            return _FakeProcess(result_path=Path(command[-1]))
+            return _FakeProcess(result_path=Path(command[-2]))
 
         with patch.object(background.subprocess, "Popen", side_effect=launch):
             response = execute_background_code(
@@ -99,7 +99,7 @@ class BackgroundExecutionTests(unittest.TestCase):
         executable = self._fake_blender()
 
         def launch(command, **_kwargs):
-            return _FakeProcess(result_path=Path(command[-1]), stdout=b"x" * 150_000)
+            return _FakeProcess(result_path=Path(command[-2]), stdout=b"x" * 150_000)
 
         with patch.object(background.subprocess, "Popen", side_effect=launch):
             response = execute_background_code(
@@ -123,24 +123,24 @@ class BackgroundExecutionTests(unittest.TestCase):
     def test_background_runner_script_is_valid_python(self):
         compile(background._RUNNER_TEMPLATE, "<background-runner>", "exec")
 
-    def test_background_python_requires_explicit_opt_in(self):
+    def test_background_python_requires_settings_opt_in(self):
         executable = self._fake_blender()
-        with patch.dict(os.environ, {background.BACKGROUND_EXECUTION_ENV: "0"}):
-            with self.assertRaisesRegex(PermissionError, background.BACKGROUND_EXECUTION_ENV):
+        with patch.object(background, "load_settings", return_value={"allow_background_python": False}):
+            with self.assertRaisesRegex(PermissionError, "Allow background Python"):
                 execute_background_code(str(self.blend_file), "result = None", str(executable))
 
     def test_read_only_summary_does_not_require_python_opt_in(self):
         executable = self._fake_blender()
 
         def launch(command, **_kwargs):
-            result_path = Path(command[-1])
+            result_path = Path(command[-2])
             result_path.write_text(
                 '{"blender_version":"test-version","result":{"object_count":2}}',
                 encoding="utf-8",
             )
             return _FakeProcess()
 
-        with patch.dict(os.environ, {background.BACKGROUND_EXECUTION_ENV: "0"}):
+        with patch.object(background, "load_settings", return_value={"allow_background_python": False}):
             with patch.object(background.subprocess, "Popen", side_effect=launch):
                 summary = get_blendfile_summary(str(self.blend_file), str(executable))
 
