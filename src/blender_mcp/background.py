@@ -1,0 +1,275 @@
+"""Run read-only or user-supplied Python against a .blend file in background Blender."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import threading
+from pathlib import Path
+from typing import Any
+
+
+MAX_CODE_BYTES = 100_000
+MAX_OUTPUT_CHARS = 100_000
+MIN_TIMEOUT_SECONDS = 1
+MAX_TIMEOUT_SECONDS = 3600
+BACKGROUND_EXECUTION_ENV = "BLENDER_MCP_ALLOW_BACKGROUND_PYTHON"
+
+
+class BackgroundBlenderError(RuntimeError):
+    """Raised when a background Blender job cannot be started or completed."""
+
+
+_RUNNER_TEMPLATE = r'''import bpy
+import json
+import math
+import sys
+import traceback
+
+arguments = sys.argv[sys.argv.index("--") + 1:]
+source_path, result_path = arguments[0], arguments[1]
+with open(source_path, "r", encoding="utf-8") as source_file:
+    source = source_file.read()
+namespace = {"bpy": bpy, "math": math, "json": json, "__name__": "__blender_mcp_cli__"}
+
+def json_safe(value, depth=0):
+    if value is None or isinstance(value, (str, bool, int)):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else repr(value)
+    if depth >= 8:
+        return repr(value)[:1000]
+    if isinstance(value, dict):
+        return {str(key)[:256]: json_safe(item, depth + 1) for key, item in list(value.items())[:200]}
+    if isinstance(value, (list, tuple, set)):
+        return [json_safe(item, depth + 1) for item in list(value)[:200]]
+    return repr(value)[:1000]
+
+try:
+    exec(compile(source, "<blender-mcp-background>", "exec"), namespace, namespace)
+except BaseException:
+    traceback.print_exc(file=sys.stderr)
+    raise
+payload = {"blender_version": bpy.app.version_string, "result": json_safe(namespace.get("result"))}
+with open(result_path, "w", encoding="utf-8") as result_file:
+    json.dump(payload, result_file, separators=(",", ":"))
+'''
+
+
+def _blend_file_path(value: str) -> Path:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("blend_file must be a non-empty path.")
+    path = Path(value).expanduser().resolve()
+    if path.suffix.lower() != ".blend":
+        raise ValueError("blend_file must point to a .blend file.")
+    if not path.is_file():
+        raise ValueError(f"Blend file does not exist or is not a file: {path}")
+    return path
+
+
+def _resolve_blender_executable(value: str | None) -> str:
+    configured = value or os.environ.get("BLENDER_EXECUTABLE")
+    if configured:
+        path = Path(configured).expanduser()
+        if path.is_file():
+            return str(path.resolve())
+        resolved = shutil.which(configured)
+        if resolved:
+            return resolved
+        raise ValueError(f"Blender executable was not found: {configured}")
+
+    resolved = shutil.which("blender")
+    if resolved:
+        return resolved
+    raise ValueError(
+        "Blender executable was not found. Pass blender_executable or set "
+        "the BLENDER_EXECUTABLE environment variable."
+    )
+
+
+def _timeout(value: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError("timeout_seconds must be an integer.")
+    if not MIN_TIMEOUT_SECONDS <= value <= MAX_TIMEOUT_SECONDS:
+        raise ValueError(
+            f"timeout_seconds must be between {MIN_TIMEOUT_SECONDS} and {MAX_TIMEOUT_SECONDS}."
+        )
+    return value
+
+
+class _BoundedCapture:
+    def __init__(self, limit: int):
+        self.limit = limit
+        self.parts: list[str] = []
+        self.length = 0
+        self.truncated = False
+
+    def drain(self, stream) -> None:
+        while True:
+            chunk = stream.read(8192)
+            if not chunk:
+                break
+            text = chunk.decode("utf-8", errors="replace")
+            remaining = self.limit - self.length
+            if remaining > 0:
+                part = text[:remaining]
+                self.parts.append(part)
+                self.length += len(part)
+            if len(text) > max(remaining, 0):
+                self.truncated = True
+
+    def text(self) -> str:
+        return "".join(self.parts)
+
+
+def execute_background_code(
+    blend_file: str,
+    code: str,
+    blender_executable: str | None = None,
+    timeout_seconds: int = 120,
+    _require_opt_in: bool = True,
+) -> dict[str, Any]:
+    """Execute code in a background Blender process without saving the file automatically."""
+    enabled = os.environ.get(BACKGROUND_EXECUTION_ENV, "").strip().lower()
+    if _require_opt_in and enabled not in {"1", "true", "yes", "on"}:
+        raise PermissionError(
+            "Background Python execution is disabled. Set "
+            f"{BACKGROUND_EXECUTION_ENV}=1 in the MCP server environment to enable it."
+        )
+    if not isinstance(code, str) or not code.strip():
+        raise ValueError("code must be a non-empty Python string.")
+    if len(code.encode("utf-8")) > MAX_CODE_BYTES:
+        raise ValueError(f"code exceeds the {MAX_CODE_BYTES}-byte limit.")
+
+    blend_path = _blend_file_path(blend_file)
+    executable = _resolve_blender_executable(blender_executable)
+    timeout = _timeout(timeout_seconds)
+    result_payload = None
+    with tempfile.TemporaryDirectory(prefix="blender-mcp-") as temporary_directory:
+        temporary_path = Path(temporary_directory)
+        code_path = temporary_path / "user_code.py"
+        runner_path = temporary_path / "runner.py"
+        result_path = temporary_path / "result.json"
+        code_path.write_text(code, encoding="utf-8")
+        runner_path.write_text(_RUNNER_TEMPLATE, encoding="utf-8")
+        command = [
+            executable,
+            "--background",
+            "--disable-autoexec",
+            str(blend_path),
+            "--python-exit-code",
+            "1",
+            "--python",
+            str(runner_path),
+            "--",
+            str(code_path),
+            str(result_path),
+        ]
+
+        try:
+            process = subprocess.Popen(
+                command,
+                cwd=str(blend_path.parent),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+        except OSError as exc:
+            raise BackgroundBlenderError(f"Could not start Blender: {exc}") from exc
+
+        stdout_capture = _BoundedCapture(MAX_OUTPUT_CHARS)
+        stderr_capture = _BoundedCapture(MAX_OUTPUT_CHARS)
+        stdout_thread = threading.Thread(target=stdout_capture.drain, args=(process.stdout,), daemon=True)
+        stderr_thread = threading.Thread(target=stderr_capture.drain, args=(process.stderr,), daemon=True)
+        stdout_thread.start()
+        stderr_thread.start()
+        try:
+            process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired as exc:
+            process.kill()
+            process.wait()
+            stdout_thread.join()
+            stderr_thread.join()
+            stderr = stderr_capture.text()
+            details = f"\nBlender stderr (truncated):\n{stderr[-4000:]}" if stderr else ""
+            raise BackgroundBlenderError(
+                f"Background Blender execution exceeded {timeout} seconds.{details}"
+            ) from exc
+        finally:
+            if process.poll() is not None:
+                stdout_thread.join()
+                stderr_thread.join()
+            if process.stdout:
+                process.stdout.close()
+            if process.stderr:
+                process.stderr.close()
+
+        try:
+            result_payload = json.loads(result_path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            result_payload = None
+        except (OSError, json.JSONDecodeError) as exc:
+            raise BackgroundBlenderError("Blender returned malformed structured output.") from exc
+
+    stdout = stdout_capture.text()
+    stderr = stderr_capture.text()
+
+    if process.returncode != 0:
+        details = f"\nBlender stderr:\n{stderr[-4000:]}" if stderr else ""
+        raise BackgroundBlenderError(
+            f"Background Blender exited with status {process.returncode}.{details}"
+        )
+    if result_payload is None:
+        raise BackgroundBlenderError("Background Blender finished without returning structured output.")
+
+    return {
+        "blend_file": str(blend_path),
+        "blender_version": result_payload.get("blender_version"),
+        "stdout": stdout,
+        "stderr": stderr,
+        "stdout_truncated": stdout_capture.truncated,
+        "stderr_truncated": stderr_capture.truncated,
+        "result": result_payload.get("result"),
+        "saved_automatically": False,
+    }
+
+
+def get_blendfile_summary(blend_file: str, blender_executable: str | None = None) -> dict[str, Any]:
+    """Open a .blend file in background Blender and return a bounded data-block summary."""
+    code = '''
+import bpy
+scene_counts = {}
+for obj in bpy.data.objects:
+    scene_counts[obj.type] = scene_counts.get(obj.type, 0) + 1
+result = {
+    "filepath": bpy.data.filepath,
+    "scene_count": len(bpy.data.scenes),
+    "scenes": [scene.name for scene in list(bpy.data.scenes)[:100]],
+    "object_count": len(bpy.data.objects),
+    "objects_by_type": scene_counts,
+    "datablocks": {
+        "collections": len(bpy.data.collections),
+        "meshes": len(bpy.data.meshes),
+        "materials": len(bpy.data.materials),
+        "cameras": len(bpy.data.cameras),
+        "lights": len(bpy.data.lights),
+    },
+    "active_scene": bpy.context.scene.name if bpy.context.scene else None,
+    "render_resolution": [bpy.context.scene.render.resolution_x, bpy.context.scene.render.resolution_y] if bpy.context.scene else None,
+}
+'''
+    execution = execute_background_code(
+        blend_file=blend_file,
+        code=code,
+        blender_executable=blender_executable,
+        timeout_seconds=120,
+        _require_opt_in=False,
+    )
+    return {
+        "blend_file": execution["blend_file"],
+        "blender_version": execution["blender_version"],
+        "summary": execution["result"],
+    }
