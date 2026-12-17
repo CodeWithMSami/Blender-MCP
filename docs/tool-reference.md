@@ -1,6 +1,6 @@
 # MCP tool reference
 
-The server exposes four tools. It does not expose arbitrary Python execution, resources, or prompts.
+The server exposes five tools. Arbitrary Python execution requires explicit enablement in the Blender add-on settings. Resources and prompts are not currently exposed.
 
 ## `get_scene_summary`
 
@@ -64,4 +64,15 @@ Invalid values, missing objects, unsupported internal methods, unavailable Blend
 - “Create a cube named `Review Cube` with size 1.5 at `[0, 0, 1]`.”
 - “Move `Review Cube` to `[2, 0, 1]`.”
 
-The current tool set has no delete or arbitrary-script operation. Run standalone scripts in Blender's Scripting workspace or add an explicitly scoped MCP tool before asking the MCP server to run them.
+
+## `execute_blender_code`
+
+Runs Python in the active Blender process. Input is a `code` string of at most 100,000 UTF-8 bytes. The add-on preference **Allow Python execution** must be enabled (off by default). The returned object contains captured `stdout`, `stderr`, truncation flags, and a JSON-safe `result` value if the script assigned to `result`.
+
+Execution is unsandboxed and can modify or delete Blender data and files, access the network, or hang Blender. Use only for code explicitly requested by the user and only with a trusted MCP client. See [Security](security.md).
+
+Assign a JSON-compatible value to `result` to return structured data:
+
+```python
+result = {"objects": [obj.name for obj in bpy.context.scene.objects]}
+```

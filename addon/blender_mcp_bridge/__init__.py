@@ -1,8 +1,6 @@
 """Blender add-on that runs a persistent, locally managed MCP bridge."""
 
 import json
-import math
-import os
 import queue
 import socket
 import threading
@@ -13,11 +11,16 @@ from typing import Optional
 import bpy
 from bpy.props import BoolProperty
 
+from .operations import handle_request
+from .protocol import decode_request, encode_response
+from . import settings as addon_settings
+from .settings import SETTINGS, STATE, load_settings, save_settings
+
 
 bl_info = {
     "name": "Blender MCP Bridge",
     "author": "Blender MCP project",
-    "version": (0, 2, 2),
+    "version": (0, 3, 0),
     "blender": (3, 0, 0),
     "location": "3D View > Sidebar > MCP",
     "description": "Run and manage the local Blender MCP bridge",
@@ -26,17 +29,6 @@ bl_info = {
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 9876
-SETTINGS = {
-    "auto_run": True,
-    "keep_alive": True,
-}
-STATE = {
-    "desired_running": False,
-    "status": "Stopped",
-    "error": "",
-    "loading_settings": False,
-    "next_retry": 0.0,
-}
 
 _jobs = queue.Queue()
 _server_socket: Optional[socket.socket] = None
@@ -45,44 +37,15 @@ _stopping = threading.Event()
 _settings_path = ""
 
 
-def _settings_file_path():
-    config_dir = bpy.utils.user_resource("CONFIG")
-    folder = os.path.join(config_dir, "blender_mcp_bridge")
-    os.makedirs(folder, exist_ok=True)
-    return os.path.join(folder, "mcp-settings.json")
-
-
 def _load_settings():
     global _settings_path
-    _settings_path = _settings_file_path()
-    loaded = dict(SETTINGS)
-    try:
-        with open(_settings_path, "r", encoding="utf-8") as settings_file:
-            saved = json.load(settings_file)
-        if isinstance(saved, dict):
-            loaded["auto_run"] = bool(saved.get("auto_run", loaded["auto_run"]))
-            loaded["keep_alive"] = bool(saved.get("keep_alive", loaded["keep_alive"]))
-    except FileNotFoundError:
-        pass
-    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
-        print(f"Blender MCP Bridge could not read settings: {exc}")
-    SETTINGS.update(loaded)
-    _save_settings()
-    return loaded
+    load_settings()
+    _settings_path = addon_settings.settings_path
+    return dict(SETTINGS)
 
 
 def _save_settings():
-    if not _settings_path:
-        return
-    temporary_path = _settings_path + ".tmp"
-    try:
-        with open(temporary_path, "w", encoding="utf-8") as settings_file:
-            json.dump(SETTINGS, settings_file, indent=2, sort_keys=True)
-            settings_file.write("\n")
-        os.replace(temporary_path, _settings_path)
-    except OSError as exc:
-        STATE["error"] = f"Could not save settings: {exc}"
-        print(f"Blender MCP Bridge: {STATE['error']}")
+    save_settings()
 
 
 def _get_preferences(context=None):
@@ -99,6 +62,7 @@ def _sync_preferences_from_file():
     try:
         prefs.auto_run = SETTINGS["auto_run"]
         prefs.keep_alive = SETTINGS["keep_alive"]
+        prefs.allow_python_execution = SETTINGS["allow_python_execution"]
     finally:
         STATE["loading_settings"] = False
 
@@ -108,6 +72,7 @@ def _preferences_changed(self, context):
         return
     SETTINGS["auto_run"] = bool(self.auto_run)
     SETTINGS["keep_alive"] = bool(self.keep_alive)
+    SETTINGS["allow_python_execution"] = bool(self.allow_python_execution)
     _save_settings()
     if self.auto_run and not STATE["desired_running"]:
         STATE["desired_running"] = True
@@ -118,75 +83,8 @@ def _preferences_changed(self, context):
             STATE["error"] = str(exc)
 
 
-def _vector(value, label):
-    if not isinstance(value, (list, tuple)) or len(value) != 3:
-        raise ValueError(f"{label} must contain exactly three numbers.")
-    vector = [float(component) for component in value]
-    if not all(math.isfinite(component) for component in vector):
-        raise ValueError(f"{label} must contain finite numbers.")
-    if any(abs(component) > 1_000_000 for component in vector):
-        raise ValueError(f"{label} components must be within +/- 1,000,000.")
-    return vector
-
-
 def _handle(method, params):
-    scene = bpy.context.scene
-
-    if method == "scene_summary":
-        return {
-            "scene": scene.name,
-            "object_count": len(scene.objects),
-            "render_resolution": [scene.render.resolution_x, scene.render.resolution_y],
-        }
-
-    if method == "list_objects":
-        return [
-            {
-                "name": obj.name,
-                "type": obj.type,
-                "location": [round(float(v), 6) for v in obj.location],
-                "rotation_euler": [round(float(v), 6) for v in obj.rotation_euler],
-                "scale": [round(float(v), 6) for v in obj.scale],
-            }
-            for obj in scene.objects
-        ]
-
-    if method == "create_cube":
-        name = str(params.get("name", "MCP Cube")).strip()
-        size = float(params.get("size", 2.0))
-        location = _vector(params.get("location", [0, 0, 0]), "location")
-        if not name or len(name) > 128:
-            raise ValueError("name must contain 1 to 128 characters.")
-        if not math.isfinite(size) or not 0.01 <= size <= 1000:
-            raise ValueError("size must be between 0.01 and 1000 Blender units.")
-
-        half = size / 2.0
-        vertices = [
-            (-half, -half, -half), (half, -half, -half), (half, half, -half), (-half, half, -half),
-            (-half, -half, half), (half, -half, half), (half, half, half), (-half, half, half),
-        ]
-        faces = [
-            (0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1),
-            (1, 5, 6, 2), (2, 6, 7, 3), (4, 0, 3, 7),
-        ]
-        mesh = bpy.data.meshes.new(name + " Mesh")
-        mesh.from_pydata(vertices, [], faces)
-        mesh.update()
-        obj = bpy.data.objects.new(name, mesh)
-        scene.collection.objects.link(obj)
-        obj.location = location
-        return {"name": obj.name, "type": obj.type, "location": location}
-
-    if method == "move_object":
-        name = str(params.get("name", ""))
-        obj = scene.objects.get(name)
-        if obj is None:
-            raise ValueError(f"No object named {name!r} exists in the active scene.")
-        location = _vector(params.get("location"), "location")
-        obj.location = location
-        return {"name": obj.name, "location": location}
-
-    raise ValueError(f"Unsupported bridge method: {method!r}")
+    return handle_request(method, params)
 
 
 def _run_job(job):
@@ -211,21 +109,16 @@ def _serve_client(conn):
                 data.extend(block)
                 if len(data) > 1_000_000:
                     return
-            request = json.loads(data)
-            request_id = request.get("id")
-            method = request.get("method")
-            params = request.get("params", {})
-            if not isinstance(request_id, str) or not isinstance(method, str) or not isinstance(params, dict):
-                return
+            request_id, method, params = decode_request(bytes(data).rstrip(b"\n"))
             job = {"method": method, "params": params, "done": threading.Event()}
             _jobs.put(job)
             if not job["done"].wait(25):
-                response = {"id": request_id, "error": "Timed out waiting for Blender's main thread."}
+                encoded = encode_response(request_id, error="Timed out waiting for Blender's main thread.")
             elif "error" in job:
-                response = {"id": request_id, "error": job["error"]}
+                encoded = encode_response(request_id, error=job["error"])
             else:
-                response = {"id": request_id, "result": job["result"]}
-            conn.sendall((json.dumps(response, separators=(",", ":")) + "\n").encode())
+                encoded = encode_response(request_id, result=job["result"])
+            conn.sendall(encoded)
         except Exception as exc:
             try:
                 conn.sendall((json.dumps({"error": f"{type(exc).__name__}: {exc}"}) + "\n").encode())
@@ -328,10 +221,17 @@ class BLENDERMCP_AddonPreferences(bpy.types.AddonPreferences):
         default=True,
         update=_preferences_changed,
     )
+    allow_python_execution: BoolProperty(
+        name="Allow Python execution",
+        description="Allow MCP clients to run arbitrary Python inside Blender; code is unsandboxed and can modify or delete files and scene data",
+        default=False,
+        update=_preferences_changed,
+    )
     def draw(self, context):
         layout = self.layout
         layout.prop(self, "auto_run")
         layout.prop(self, "keep_alive")
+        layout.prop(self, "allow_python_execution")
         _draw_controls(layout, context)
         if _settings_path:
             layout.label(text="Saved in Blender user config: mcp-settings.json", icon="FILE_TEXT")
@@ -354,6 +254,7 @@ class BLENDERMCP_PT_panel(bpy.types.Panel):
             box = layout.box()
             box.prop(prefs, "auto_run")
             box.prop(prefs, "keep_alive")
+            box.prop(prefs, "allow_python_execution")
         _draw_controls(layout, context)
 
 

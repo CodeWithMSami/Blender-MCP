@@ -2,6 +2,13 @@
 
 Notable changes are recorded here. This project follows Semantic Versioning; release tags use the form `vMAJOR.MINOR.PATCH`.
 
+## [0.3.0] - 2026-12-17
+
+- Add opt-in `execute_blender_code` for Python in the connected Blender session.
+- Split MCP tools and Blender add-on settings, protocol, and operation handling into focused modules.
+- Include nested add-on modules in both Blender 3.x and extension packages.
+- Document that Python execution is disabled by default and unsandboxed when enabled.
+
 ## [0.2.2] - 2026-12-17
 
 - Add a grouped backlog of Blender Lab MCP capabilities with proposed feature branch names and implementation notes.
