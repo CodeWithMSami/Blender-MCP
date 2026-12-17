@@ -6,7 +6,9 @@ This project is designed for a local Blender session on the same machine as the 
 
 ## Tool scope
 
-The MCP server exposes four explicit operations. The socket protocol uses an allow-list and does not evaluate or execute Python source sent by the MCP host. Scene-changing operations are limited to cube creation and moving a named object. Inputs are bounded and checked for finite values.
+The default MCP server exposes scene inspection and explicit object operations. Arbitrary Python execution is available through `execute_blender_code` only after the user enables **Allow Python execution** in the add-on settings. The setting defaults to off and is persisted in `mcp-settings.json`.
+
+When enabled, Python runs unsandboxed inside Blender with access to `bpy` and the normal Python environment. It can change or delete scene data, read or write files, access the network, or hang Blender. Output is bounded, but execution itself has no sandbox or safe interruption. Only enable it for trusted MCP clients and run code when the user explicitly asks.
 
 ## Data handling
 

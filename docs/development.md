@@ -4,9 +4,11 @@ This guide describes how to change the MCP server, the Blender add-on, and their
 
 ## Source layout
 
-- `src/blender_mcp/server.py` defines MCP-facing tools and their public schemas.
+- `src/blender_mcp/server.py` creates the MCP server and registers capability groups.
+- `src/blender_mcp/tools/scene.py`, `objects.py`, and `execution.py` define typed MCP tools by feature.
 - `src/blender_mcp/bridge.py` implements the synchronous socket request/reply client.
-- `addon/blender_mcp_bridge/__init__.py` implements the allow-listed Blender operations, main-thread queue, lifecycle manager, Preferences, and sidebar UI.
+- `addon/blender_mcp_bridge/__init__.py` is the add-on entry point and owns registration and the socket lifecycle.
+- `addon/blender_mcp_bridge/settings.py`, `protocol.py`, and `operations.py` own persisted settings, message validation/framing, and main-thread Blender operations.
 - `addon/blender_mcp_bridge/blender_manifest.toml` contains the Blender 4.2+ extension metadata and permissions.
 - `scripts/build_addons.py` creates the Blender 3.x and 4.2+ install packages.
 
@@ -16,11 +18,11 @@ See [architecture](architecture.md) for the runtime sequence and [protocol](prot
 
 Every operation has two explicitly paired parts: a typed MCP tool and an allow-listed Blender handler. Keep the public tool description clear about whether it reads or changes the scene.
 
-1. Define a typed function with `@mcp.tool()` in `src/blender_mcp/server.py`.
+1. Define a typed function with `@mcp.tool()` in the appropriate module under `src/blender_mcp/tools/`, and register the module in `tools/__init__.py`.
 2. Call `request("method_name", params)` with JSON-compatible values.
-3. Add the matching `method_name` branch in the add-on's `_handle(method, params)` function.
+3. Add the matching `method_name` handler in `addon/blender_mcp_bridge/operations.py`.
 4. Validate the inputs again inside the add-on before touching Blender data. MCP schema validation is not a substitute for the local protocol boundary.
-5. Keep every `bpy` read and write in `_handle`, which is invoked by the persistent manager timer on Blender's main thread.
+5. Keep every `bpy` read and write in `operations.py`, which is invoked by the persistent manager timer on Blender's main thread.
 6. Return only JSON-serializable values (strings, numbers, booleans, lists, dictionaries, or `None`).
 7. Document inputs, defaults, bounds, result shape, and failure cases in `docs/tool-reference.md` and the internal request in `docs/protocol.md`.
 8. Rebuild both Blender packages and follow the [release checklist](release-checklist.md) when preparing a release.
@@ -58,7 +60,7 @@ Persist user-selected behavior through `SETTINGS` and `mcp-settings.json`; keep 
 - Install the edited add-on package into the Blender version being used. Rebuild archives after editing the add-on; editing source files does not update an already-installed copy.
 - Use the MCP tab's status and **Restart** control after updating the add-on.
 - Use read-only MCP tools first (`get_scene_summary`, `list_scene_objects`) before scene-changing operations.
-- Run scripts intended for direct Blender use through Blender's Scripting workspace. The MCP server intentionally does not provide arbitrary Python execution.
+- `execute_blender_code` is disabled by default and runs unsandboxed. Use it only when explicitly requested and after reviewing the code and the security notes.
 - For process-level MCP protocol inspection, run `.venv/bin/blender-mcp` from a terminal and connect an MCP Inspector or compatible host configured for stdio. Avoid running a manual server process while the normal host already manages one.
 
 ## Manual acceptance record
