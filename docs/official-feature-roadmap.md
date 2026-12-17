@@ -32,7 +32,7 @@ The custom build supports opt-in Python execution in the interactive session and
 | F10 | Connection controls | `feature/connection-management` | Add configurable host/port, optional auto-start, active/idle polling intervals, client timeout eviction, and preference-panel start/stop controls. | Our baseline already has fixed loopback, auto-run, keep-alive, and Run/Stop/Restart. Preserve loopback defaults and update both MCP client and add-on settings together. |
 | F11 | LLM usage instructions | `feature/prompt-context` | Add concise server instructions/prompts and document how tool results and available Blender docs should guide the model. | Keep instructions accurate, scoped, and consistent with actual tools. Avoid claiming unsupported capabilities. |
 | F12 | Distribution and client setup | `feature/mcpb-packaging` | Add a portable `.mcpb` bundle and documented setup for compatible MCP clients, alongside the current source/stdio setup. | Package dependency/version checks and platform-specific launch behavior; keep the local Codex setup working. |
-| F13 | Long-job progress and cancellation | `feature/job-progress` | Run long operations as trackable jobs with progress, status polling, cancellation, and cleanup. | Needed for background execution, renders, and other long operations; define safe cancellation behavior for Blender APIs. |
+| F13 | Long-job progress and cancellation | `feature/job-progress` | Run long operations as trackable jobs with progress, status polling, cancellation, and cleanup. | Implemented and exercised with Blender 3.6.23 for background Python: optional progress callbacks, polling, completion, timeout, cancellation, and bounded in-memory job records. |
 | F14 | Per-run Python review and approval | `feature/python-approval` | Show the exact code to be run and require explicit per-request approval, with a clear result/error record. | Complements the global opt-in switches; code remains unsandboxed and approvals do not make it safe. |
 
 The official source advertises Python execution, scene inspection, rendering, interface navigation, API/manual documentation access, and an add-on/MCP-server split. Its generated tool list gives the operation-level names and background variants. Those details are the source for the scopes above; the proposed branch groupings are our project plan, not Blender's own roadmap.
@@ -44,7 +44,7 @@ Implement one feature branch at a time using [the required workflow](git-workflo
 | Order | Feature | Branch | Status |
 | --- | --- | --- | --- |
 | 1 | Background `.blend` execution and file summaries (F02) | `feature/background-blendfile` | Implemented in v0.4.0. |
-| 2 | Long-job progress, polling, and cancellation (F13) | `feature/job-progress` | Planned. |
+| 2 | Long-job progress, polling, and cancellation (F13) | `feature/job-progress` | Implemented; integrated into dev, pending v0.5.0 release. |
 | 3 | Render outputs (F05) | `feature/rendering` | Planned. |
 | 4 | Viewport screenshots and layout snapshots (F06) | `feature/screenshots` | Planned. |
 | 5 | Per-run code review and approval (F14) | `feature/python-approval` | Planned. |

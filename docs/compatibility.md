@@ -16,3 +16,7 @@ The MCP process is a separate Python application. `pyproject.toml` requires Pyth
 ## Release testing matrix
 
 Before publishing a release, install the legacy package on a current Blender 3.x build and the extension package on Blender 4.2+; enable the add-on, verify auto-run and settings persistence, confirm the listener survives closing the sidebar and loading another file, and exercise all four MCP tools. Record tested Blender and Python versions in the release notes. These manual checks have not been recorded as completed for every supported version.
+
+## Recorded feature checks
+
+- Blender 3.6.23 Linux x64: background `.blend` summary, background Python with the shared setting off and on, job progress, completion, and cancellation all passed against temporary files. Background runs use factory startup so they do not enable user add-ons. This does not replace the release matrix above; the installed add-on Preferences and Blender 4.2+ package still need separate UI checks.

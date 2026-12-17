@@ -75,6 +75,46 @@ result = {
 }
 ```
 
+## `start_blender_job`
+
+Starts Python against an existing `.blend` file and returns a job ID immediately. The same **Allow background Python** setting required by `execute_blender_code_for_cli` must be enabled. At most eight jobs may run at once; each job has a timeout from 1 to 3600 seconds.
+
+| Input | Type | Default | Constraints |
+| --- | --- | --- | --- |
+| `blend_file` | string | — | Existing `.blend` file path. |
+| `code` | string | — | Non-empty Python source, at most 100,000 UTF-8 bytes. |
+| `blender_executable` | string or null | null | Executable path; otherwise `BLENDER_EXECUTABLE` or `blender` on `PATH` is used. |
+| `timeout_seconds` | integer | `120` | From 1 through 3600 seconds. |
+
+The initial result includes `job_id` and `state: "running"`. Job records are held in memory for the lifetime of the MCP server; completed records may be pruned once the 64-record limit is reached.
+
+For optional progress, call `mcp_progress(fraction, message)` from the submitted code. The fraction is clamped to the range 0–1, and the message is limited to 1,000 characters. For example:
+
+```python
+import time
+
+mcp_progress(0.25, "Preparing scene")
+time.sleep(0.5)
+mcp_progress(0.75, "Finishing")
+result = {"done": True}
+```
+
+## `get_blender_job_status`
+
+Polls a job by ID. The result includes its state, latest reported progress, message, and elapsed seconds. Terminal states are `completed`, `failed`, and `cancelled`. Completed jobs also return the execution result; failed jobs return an error message.
+
+| Input | Type | Constraints |
+| --- | --- | --- |
+| `job_id` | string | ID returned by `start_blender_job`. |
+
+## `cancel_blender_job`
+
+Requests termination of a running job's Blender process. Poll `get_blender_job_status` until it reports `cancelled`; the cancellation response may still report `running` while the process exits. Calling cancel for a completed job returns its current terminal state without changing the result.
+
+| Input | Type | Constraints |
+| --- | --- | --- |
+| `job_id` | string | ID returned by `start_blender_job`. |
+
 ## `get_blendfile_summary_datablocks`
 
 Opens an existing `.blend` file in background Blender and returns its Blender version, scene names, object totals by type, counts of major data-blocks, active scene, and render resolution. It runs a fixed read-only summary script, does not save changes, and does not require background Python opt-in.
