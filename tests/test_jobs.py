@@ -28,6 +28,8 @@ class BackgroundJobTests(unittest.TestCase):
             job.progress_path.write_text(json.dumps({"progress": 0.5, "message": "half"}))
             status = manager.status(job.id)
             self.assertEqual((status["progress"], status["message"]), (0.5, "half"))
+            job.progress_path.write_text("[]", encoding="utf-8")
+            self.assertEqual(manager.status(job.id)["progress"], 0.5)
             finish.set()
             for _ in range(100):
                 status = manager.status(job.id)
@@ -72,6 +74,15 @@ class BackgroundJobTests(unittest.TestCase):
     def test_unknown_job_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "not found"):
             BackgroundJobManager().status("missing")
+
+    def test_worker_start_failure_does_not_leave_a_running_job(self):
+        manager = BackgroundJobManager()
+        with patch("blender_mcp.jobs.threading.Thread.start", side_effect=RuntimeError("thread limit")):
+            with self.assertRaisesRegex(RuntimeError, "Could not start background Blender job"):
+                manager.start("scene.blend", "pass")
+        job = next(iter(manager._jobs.values()))
+        self.assertEqual(job.state, "failed")
+        self.assertIsNotNone(job.finished_at)
 
 
 if __name__ == "__main__":

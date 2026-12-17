@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import threading
 import time
 import uuid
@@ -54,7 +55,16 @@ class BackgroundJobManager:
             self._prune_locked()
             self._jobs[job.id] = job
         thread = threading.Thread(target=self._run, args=(job,), name=f"blender-mcp-{job.id[:8]}", daemon=True)
-        thread.start()
+        try:
+            thread.start()
+        except RuntimeError as exc:
+            with job.lock:
+                job.state = "failed"
+                job.message = "Failed to start job worker"
+                job.error = str(exc)[:4000]
+                job.finished_at = time.time()
+            job.storage.cleanup()
+            raise RuntimeError(f"Could not start background Blender job: {exc}") from exc
         return {"job_id": job.id, "state": "running"}
 
     def _prune_locked(self):
@@ -70,7 +80,11 @@ class BackgroundJobManager:
             with job.lock:
                 job.process = process
                 if job.cancel_requested:
-                    process.kill()
+                    try:
+                        process.kill()
+                    except OSError:
+                        # Blender can exit just before a pending cancellation is applied.
+                        pass
 
         try:
             result = execute_background_code(
@@ -111,8 +125,17 @@ class BackgroundJobManager:
             if job.state == "running":
                 try:
                     progress = json.loads(job.progress_path.read_text(encoding="utf-8"))
-                    job.progress = progress.get("progress", job.progress)
-                    job.message = progress.get("message", job.message)
+                    if isinstance(progress, dict):
+                        fraction = progress.get("progress")
+                        if (
+                            isinstance(fraction, (int, float))
+                            and not isinstance(fraction, bool)
+                            and (isinstance(fraction, int) or math.isfinite(fraction))
+                        ):
+                            job.progress = max(0.0, min(1.0, fraction))
+                        message = progress.get("message")
+                        if isinstance(message, str):
+                            job.message = message[:1000]
                 except (OSError, ValueError, TypeError):
                     pass
             response: dict[str, Any] = {
