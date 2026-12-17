@@ -5,7 +5,8 @@
 1. Create a Python 3.11+ environment and install the package with `python -m pip install -e .`.
 2. Build Blender installation archives with `python scripts/build_addons.py`.
 3. Install the matching archive in Blender and enable the add-on. See [installation](docs/installation.md).
-4. Keep Blender API calls in the add-on and MCP schemas/transport code in `src/blender_mcp`.
+4. Run the automated checks with `.venv/bin/python -m unittest discover -s tests -v` (on Windows, use `.venv\\Scripts\\python.exe`).
+5. Keep Blender API calls in the add-on and MCP schemas/transport code in `src/blender_mcp`.
 
 ## Branches, commits, and releases
 

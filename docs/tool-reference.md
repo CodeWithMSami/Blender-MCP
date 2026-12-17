@@ -1,6 +1,6 @@
 # MCP tool reference
 
-The server exposes five tools. Arbitrary Python execution requires explicit enablement in the Blender add-on settings. Resources and prompts are not currently exposed.
+The server exposes seven tools. Interactive arbitrary Python execution requires the Blender add-on setting **Allow Python execution**. Background arbitrary Python execution requires `BLENDER_MCP_ALLOW_BACKGROUND_PYTHON=1` in the MCP server environment. Resources and prompts are not currently exposed.
 
 ## `get_scene_summary`
 
@@ -53,6 +53,37 @@ Sets the location of an existing object in the active scene. The lookup is by ex
 
 **Result:** the object's name and new location.
 
+## `execute_blender_code_for_cli`
+
+Runs Python in a separate background Blender process after opening the specified `.blend` file. It does not save the file automatically. The supplied code is unsandboxed and can still save the file, access other files, or use the network.
+
+| Input | Type | Default | Constraints |
+| --- | --- | --- | --- |
+| `blend_file` | string | — | Existing `.blend` file path. |
+| `code` | string | — | Non-empty Python source, at most 100,000 UTF-8 bytes. |
+| `blender_executable` | string or null | null | Executable path; otherwise `BLENDER_EXECUTABLE` or `blender` on `PATH` is used. |
+| `timeout_seconds` | integer | `120` | From 1 through 3600 seconds. On timeout the background Blender process is killed. |
+
+Set `BLENDER_MCP_ALLOW_BACKGROUND_PYTHON=1` in the MCP server environment to enable this tool. The result includes the Blender version, captured stdout/stderr, truncation flags, and a JSON-safe `result` value if the script assigned to `result`. Output capture is limited to 100,000 characters per stream. The response reports `saved_automatically: false`; the tool itself does not save, but user code can explicitly call Blender save operations.
+
+Example code:
+
+```python
+result = {
+    "scene_names": [scene.name for scene in bpy.data.scenes],
+    "object_count": len(bpy.data.objects),
+}
+```
+
+## `get_blendfile_summary_datablocks`
+
+Opens an existing `.blend` file in background Blender and returns its Blender version, scene names, object totals by type, counts of major data-blocks, active scene, and render resolution. It runs a fixed read-only summary script, does not save changes, and does not require background Python opt-in.
+
+| Input | Type | Default | Constraints |
+| --- | --- | --- | --- |
+| `blend_file` | string | — | Existing `.blend` file path. |
+| `blender_executable` | string or null | null | Executable path; otherwise `BLENDER_EXECUTABLE` or `blender` on `PATH` is used. |
+
 ## Errors
 
 Invalid values, missing objects, unsupported internal methods, unavailable Blender listener, malformed responses, request-ID mismatches, and timeouts are returned as tool errors. A transport failure usually means Blender is closed, the add-on is disabled/stopped, the port is unavailable, or the MCP process cannot reach the Blender listener.
@@ -63,6 +94,8 @@ Invalid values, missing objects, unsupported internal methods, unavailable Blend
 - “List the objects and their transforms.”
 - “Create a cube named `Review Cube` with size 1.5 at `[0, 0, 1]`.”
 - “Move `Review Cube` to `[2, 0, 1]`.”
+- “Summarize the data blocks in `/path/to/project.blend`.”
+- “In background Blender, inspect `/path/to/project.blend` and return the scene names.”
 
 
 ## `execute_blender_code`
