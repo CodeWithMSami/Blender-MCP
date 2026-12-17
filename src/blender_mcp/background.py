@@ -181,6 +181,7 @@ def execute_background_code(
         command = [
             executable,
             "--background",
+            "--factory-startup",
             "--disable-autoexec",
             str(blend_path),
             "--python-exit-code",

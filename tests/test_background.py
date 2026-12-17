@@ -70,6 +70,7 @@ class BackgroundExecutionTests(unittest.TestCase):
 
         def launch(command, **_kwargs):
             self.assertIn("--background", command)
+            self.assertIn("--factory-startup", command)
             self.assertIn("--disable-autoexec", command)
             self.assertIn("--python-exit-code", command)
             self.assertIn("--python", command)
