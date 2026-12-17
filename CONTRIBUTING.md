@@ -13,4 +13,4 @@ Follow the [Git workflow](docs/git-workflow.md) for branch names, commit subject
 
 ## Documentation expectations
 
-Changes to tools must update `docs/tool-reference.md` and `docs/protocol.md`. Changes to add-on lifecycle or settings must update `docs/settings-and-operations.md`. Changes to dependencies, versions, or installation flows must update `docs/installation.md` and `docs/compatibility.md`.
+Changes to tools must update `docs/tool-reference.md` and `docs/protocol.md`. Changes to add-on lifecycle or settings must update `docs/settings-and-operations.md`. Changes to dependencies, versions, or installation flows must update `docs/installation.md` and `docs/compatibility.md`. Follow the implementation guidance in [the developer guide](docs/development.md).
