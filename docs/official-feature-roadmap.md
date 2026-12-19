@@ -14,7 +14,7 @@ These capabilities are already in our project and are not backlog items:
 - Add-on auto-run, keep-alive/restart, Run/Stop controls, and persisted settings.
 - Blender 3.x legacy add-on package and Blender 4.2+ extension package.
 
-The custom build supports opt-in Python execution in the interactive session and background/file-based Blender tools. Rendering, screenshots, job progress/cancellation, per-run code review, expanded diagnostics, UI navigation, and documentation search remain planned.
+The custom build supports opt-in Python execution in the interactive session, background/file-based Blender tools, job progress/cancellation, and fixed-script background PNG rendering. Screenshots, per-run code review, expanded diagnostics, UI navigation, and documentation search remain planned.
 
 ## Planned groups
 
@@ -24,7 +24,7 @@ The custom build supports opt-in Python execution in the interactive session and
 | F02 | Background and file-based operations | `feature/background-blendfile` | Add `execute_blender_code_for_cli` and `get_blendfile_summary_datablocks` for `.blend` files opened in a background Blender process. | Implemented in v0.4.0. Python execution requires the shared **Allow background Python** setting; the summary is read-only. |
 | F03 | Scene and object analysis | `feature/scene-analysis` | Add detailed object summaries, collection/object hierarchy, broader data-block details, and scene use-case guesses (`get_object_detail_summary`, `get_objects_summary`, `get_blendfile_summary_usage_guess`). | Builds on the basic interactive summary/list and F02 background data-block counts. Keep responses bounded for large scenes. |
 | F04 | Blend-file diagnostics | `feature/blendfile-diagnostics` | Report missing external references, linked-library trees, and blend-file path/save/age/backup information. Include background variants where appropriate. | Read-only file inspection first; explicitly define path handling and whether any file is opened or changed. |
-| F05 | Rendering | `feature/rendering` | Add full render output and thumbnail rendering (`render_viewport_to_path`, `render_thumbnail_to_path`). | Define destination policy, output overwrite behavior, render timeout/progress, and restoration of temporary render settings. |
+| F05 | Rendering | `feature/rendering` | Add full render output and thumbnail rendering (`render_viewport_to_path`, `render_thumbnail_to_path`). | Implemented: PNG-only output, explicit overwrite protection, fixed background script, timeout/progress, and no automatic `.blend` save. |
 | F06 | Screenshots and UI snapshots | `feature/screenshots` | Return an area or full-window screenshot as image content and expose a JSON description of the Blender window layout/selection. | Interactive Blender only. Specify image-size limits and image payload handling. |
 | F07 | Blender interface navigation | `feature/ui-navigation` | Switch workspaces by name or area type and focus the 3D View on an object or its data block. | Interactive Blender only; fail clearly when the requested workspace, area, object, or data block is absent. |
 | F08 | Blender Python API reference | `feature/api-docs` | Add identifier-based API lookup and full-text search over bundled API docs (`get_python_api_docs`, `search_api_docs`). | Bundle or resolve documentation versions that match the running Blender version. |
@@ -45,7 +45,7 @@ Implement one feature branch at a time using [the required workflow](git-workflo
 | --- | --- | --- | --- |
 | 1 | Background `.blend` execution and file summaries (F02) | `feature/background-blendfile` | Implemented in v0.4.0. |
 | 2 | Long-job progress, polling, and cancellation (F13) | `feature/job-progress` | Implemented in v0.5.0. |
-| 3 | Render outputs (F05) | `feature/rendering` | Planned. |
+| 3 | Render outputs (F05) | `feature/rendering` | Implemented; scheduled for the next release. |
 | 4 | Viewport screenshots and layout snapshots (F06) | `feature/screenshots` | Planned. |
 | 5 | Per-run code review and approval (F14) | `feature/python-approval` | Planned. |
 | 6 | Scene and object analysis (F03) | `feature/scene-analysis` | Planned. |

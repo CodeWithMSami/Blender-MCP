@@ -1,6 +1,6 @@
 # MCP tool reference
 
-The server exposes ten tools. Interactive arbitrary Python execution requires the Blender add-on setting **Allow Python execution**. Background arbitrary Python execution requires **Allow background Python** in Blender MCP Preferences or `"allow_background_python": true` in the shared settings file. Resources and prompts are not currently exposed.
+The server exposes twelve tools. Interactive arbitrary Python execution requires the Blender add-on setting **Allow Python execution**. Background arbitrary Python execution requires **Allow background Python** in Blender MCP Preferences or `"allow_background_python": true` in the shared settings file. Resources and prompts are not currently exposed.
 
 ## `get_scene_summary`
 
@@ -123,6 +123,31 @@ Opens an existing `.blend` file in background Blender and returns its Blender ve
 | --- | --- | --- | --- |
 | `blend_file` | string | — | Existing `.blend` file path. |
 | `blender_executable` | string or null | null | Executable path; otherwise `BLENDER_EXECUTABLE` or `blender` on `PATH` is used. |
+
+## `render_viewport_to_path`
+
+Starts a full scene render of an existing `.blend` file in background Blender and returns a pollable job ID. The render uses the file's active scene camera and saved render settings, writes PNG only, does not save the `.blend` file, and uses a fixed script that does not require background Python opt-in. Poll `get_blender_job_status` for completion details.
+
+| Input | Type | Default | Constraints |
+| --- | --- | --- | --- |
+| `blend_file` | string | — | Existing `.blend` file path. |
+| `output_path` | string | — | `.png` path in an existing directory. |
+| `blender_executable` | string or null | null | Executable path; otherwise `BLENDER_EXECUTABLE` or `blender` on `PATH` is used. |
+| `timeout_seconds` | integer | `300` | From 1 through 3600 seconds. |
+| `overwrite` | boolean | `false` | Existing output is refused unless set to `true`. |
+
+## `render_thumbnail_to_path`
+
+Starts a proportional low-resolution PNG render capped to `max_dimension`. It preserves the scene aspect ratio and caps Cycles samples at 16. Output protection, timeout, and job behavior match `render_viewport_to_path`.
+
+| Input | Type | Default | Constraints |
+| --- | --- | --- | --- |
+| `blend_file` | string | — | Existing `.blend` file path. |
+| `output_path` | string | — | `.png` path in an existing directory. |
+| `blender_executable` | string or null | null | Executable path; otherwise `BLENDER_EXECUTABLE` or `blender` on `PATH` is used. |
+| `timeout_seconds` | integer | `120` | From 1 through 3600 seconds. |
+| `overwrite` | boolean | `false` | Existing output is refused unless set to `true`. |
+| `max_dimension` | integer | `512` | From 64 through 2048 pixels. |
 
 ## Errors
 

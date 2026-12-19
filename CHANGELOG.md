@@ -2,6 +2,10 @@
 
 Notable changes are recorded here. This project follows Semantic Versioning; release tags use the form `vMAJOR.MINOR.PATCH`.
 
+## [Unreleased]
+
+- Add background PNG rendering tools for full scene renders and bounded thumbnails with overwrite protection, timeout, and progress reporting.
+
 ## [0.5.0] - 2026-12-17
 
 - Add asynchronous background Blender jobs with progress reporting, status polling, timeout, cancellation, and bounded job retention.
