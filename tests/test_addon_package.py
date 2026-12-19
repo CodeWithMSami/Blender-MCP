@@ -22,8 +22,8 @@ class AddonPackageTests(unittest.TestCase):
         )
         self.assertIn("Built", result.stdout)
 
-        legacy = ROOT / "dist" / "blender_mcp_bridge-0.6.0-blender-3.zip"
-        extension = ROOT / "dist" / "blender_mcp_bridge-0.6.0-blender-4.zip"
+        legacy = ROOT / "dist" / "blender_mcp_bridge-0.6.1-blender-3.zip"
+        extension = ROOT / "dist" / "blender_mcp_bridge-0.6.1-blender-4.zip"
         self.assertTrue(legacy.is_file())
         self.assertTrue(extension.is_file())
 
