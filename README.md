@@ -39,6 +39,7 @@ For Windows paths, use `.venv\\Scripts\\python.exe` and `.venv\\Scripts\\blender
 - `execute_blender_code_for_cli` — opt-in Python execution against a `.blend` file in a separate background Blender process.
 - `start_blender_job`, `get_blender_job_status`, `cancel_blender_job` — run and manage long background tasks; scripts can report progress with `mcp_progress(fraction, message)`.
 - `get_blendfile_summary_datablocks` — read scene and major data-block counts from a `.blend` file in background mode.
+- `render_viewport_to_path`, `render_thumbnail_to_path` — render saved `.blend` files to PNG through pollable background jobs with overwrite protection.
 
 Background execution requires a Blender executable. Pass its path to the tool or set `BLENDER_EXECUTABLE` in the MCP server environment. It does not save the file automatically. See [security](docs/security.md) and the [tool reference](docs/tool-reference.md) before enabling arbitrary code.
 
