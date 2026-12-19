@@ -22,6 +22,8 @@ def _output_file(value: str, overwrite: bool) -> Path:
         raise ValueError("output_path must use the .png extension.")
     if not path.parent.is_dir():
         raise ValueError(f"Output directory does not exist: {path.parent}")
+    if path.is_dir():
+        raise ValueError(f"output_path points to a directory: {path}")
     if path.exists() and not overwrite:
         raise FileExistsError(f"Output already exists; set overwrite=true to replace it: {path}")
     return path
@@ -38,6 +40,7 @@ def _render_code(output_path: Path, overwrite: bool, max_dimension: int | None) 
     )
     return f'''import json
 import os
+import shutil
 import uuid
 
 options = json.loads({options!r})
@@ -76,12 +79,21 @@ try:
     if overwrite:
         os.replace(temporary_path, output_path)
     else:
-        os.link(temporary_path, output_path)
+        try:
+            os.link(temporary_path, output_path)
+        except FileExistsError:
+            raise
+        except OSError:
+            with open(temporary_path, "rb") as source_file:
+                with open(output_path, "xb") as destination_file:
+                    shutil.copyfileobj(source_file, destination_file)
         os.unlink(temporary_path)
+    effective_width = max(1, round(render.resolution_x * render.resolution_percentage / 100))
+    effective_height = max(1, round(render.resolution_y * render.resolution_percentage / 100))
     result = {{
         "output_path": output_path,
-        "width": render.resolution_x,
-        "height": render.resolution_y,
+        "width": effective_width,
+        "height": effective_height,
         "format": "PNG",
         "thumbnail": options["max_dimension"] is not None,
         "saved_automatically": False,

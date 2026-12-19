@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
 import os
 import shutil
 import subprocess
@@ -261,6 +260,150 @@ def execute_background_code(
         "stderr_truncated": stderr_capture.truncated,
         "result": result_payload.get("result"),
         "saved_automatically": False,
+    }
+
+
+def get_blendfile_diagnostics(blend_file: str, blender_executable: str | None = None) -> dict[str, Any]:
+    """Inspect external references, linked libraries, and file metadata without saving."""
+    code = '''
+import bpy
+import os
+
+MAX_ENTRIES = 500
+missing = []
+seen_missing = set()
+external = []
+libraries = []
+truncated = False
+
+def resolve_path(value):
+    try:
+        return os.path.abspath(bpy.path.abspath(value))
+    except Exception:
+        return os.path.abspath(value)
+
+def check_reference(kind, name, raw_path, mapped=True):
+    global truncated
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        return
+    resolved = resolve_path(raw_path)
+    exists = os.path.exists(resolved)
+    entry = {
+        "kind": kind,
+        "name": name,
+        "path": raw_path,
+        "resolved_path": resolved,
+        "exists": exists,
+    }
+    if len(external) < MAX_ENTRIES:
+        external.append(entry)
+    else:
+        truncated = True
+    if not exists and resolved not in seen_missing:
+        if len(missing) < MAX_ENTRIES:
+            missing.append(entry)
+            seen_missing.add(resolved)
+        else:
+            truncated = True
+
+for library in list(bpy.data.libraries)[:MAX_ENTRIES]:
+    raw_path = getattr(library, "filepath", "")
+    resolved = resolve_path(raw_path) if raw_path else ""
+    entry = {
+        "name": library.name,
+        "path": raw_path,
+        "resolved_path": resolved,
+        "exists": bool(resolved) and os.path.isfile(resolved),
+    }
+    if len(libraries) < MAX_ENTRIES:
+        libraries.append(entry)
+    else:
+        truncated = True
+    if raw_path and not entry["exists"]:
+        check_reference("library", library.name, raw_path)
+
+for image in list(bpy.data.images)[:MAX_ENTRIES]:
+    if getattr(image, "packed_file", None) is not None:
+        continue
+    if getattr(image, "source", "") in {"FILE", "SEQUENCE", "MOVIE"}:
+        check_reference("image", image.name, getattr(image, "filepath", ""))
+
+for sound in list(bpy.data.sounds)[:MAX_ENTRIES]:
+    if getattr(sound, "packed_file", None) is not None:
+        continue
+    check_reference("sound", sound.name, getattr(sound, "filepath", ""))
+
+for clip in list(bpy.data.movieclips)[:MAX_ENTRIES]:
+    check_reference("movieclip", clip.name, getattr(clip, "filepath", ""))
+
+for cache in list(bpy.data.cache_files)[:MAX_ENTRIES]:
+    check_reference("cache_file", cache.name, getattr(cache, "filepath", ""))
+
+for font in list(bpy.data.fonts)[:MAX_ENTRIES]:
+    if getattr(font, "packed_file", None) is not None:
+        continue
+    check_reference("font", font.name, getattr(font, "filepath", ""))
+
+for volume in list(getattr(bpy.data, "volumes", []))[:MAX_ENTRIES]:
+    check_reference("volume", volume.name, getattr(volume, "filepath", ""))
+
+if hasattr(bpy.utils, "blend_paths"):
+    try:
+        for raw_path in list(bpy.utils.blend_paths(absolute=False, packed=False, local=True))[:MAX_ENTRIES]:
+            check_reference("blend_path", "", raw_path)
+    except Exception:
+        pass
+
+file_path = bpy.data.filepath
+file_info = {
+    "filepath": file_path,
+    "blender_file_version": list(getattr(bpy.data, "version", [])),
+    "is_saved": bool(getattr(bpy.data, "is_saved", False)),
+    "is_dirty": bool(getattr(bpy.data, "is_dirty", False)),
+}
+if file_path and os.path.isfile(file_path):
+    try:
+        stat = os.stat(file_path)
+        file_info["size_bytes"] = stat.st_size
+        file_info["modified_timestamp"] = stat.st_mtime
+    except OSError:
+        pass
+    backup_path = file_path + "1"
+    if os.path.isfile(backup_path):
+        try:
+            backup_stat = os.stat(backup_path)
+            file_info["backup"] = {
+                "path": backup_path,
+                "size_bytes": backup_stat.st_size,
+                "modified_timestamp": backup_stat.st_mtime,
+            }
+        except OSError:
+            pass
+
+result = {
+    "file": file_info,
+    "libraries": libraries,
+    "external_references": external,
+    "missing_files": missing,
+    "truncated": truncated,
+    "counts": {
+        "libraries": len(bpy.data.libraries),
+        "external_references": len(external),
+        "missing_files": len(missing),
+    },
+}
+'''
+    execution = execute_background_code(
+        blend_file=blend_file,
+        code=code,
+        blender_executable=blender_executable,
+        timeout_seconds=120,
+        _require_opt_in=False,
+    )
+    return {
+        "blend_file": execution["blend_file"],
+        "blender_version": execution["blender_version"],
+        "diagnostics": execution["result"],
     }
 
 
