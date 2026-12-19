@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "blender": {
+      "command": "/absolute/path/to/Blender_MCP/.venv/bin/blender-mcp",
+      "args": [],
+      "env": {
+        "BLENDER_EXECUTABLE": "/absolute/path/to/blender"
+      }
+    }
+  }
+}

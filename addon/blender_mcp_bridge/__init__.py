@@ -1,6 +1,5 @@
 """Blender add-on that runs a persistent, locally managed MCP bridge."""
 
-import json
 import queue
 import socket
 import threading
@@ -9,10 +8,10 @@ import traceback
 from typing import Optional
 
 import bpy
-from bpy.props import BoolProperty
+from bpy.props import BoolProperty, IntProperty, StringProperty
 
 from .operations import handle_request
-from .protocol import decode_request, encode_response
+from .protocol import decode_request, encode_response, verify_token
 from . import settings as addon_settings
 from .settings import SETTINGS, STATE, load_settings, save_settings
 
@@ -20,7 +19,7 @@ from .settings import SETTINGS, STATE, load_settings, save_settings
 bl_info = {
     "name": "Blender MCP Bridge",
     "author": "Blender MCP project",
-    "version": (0, 5, 0),
+    "version": (0, 6, 0),
     "blender": (3, 0, 0),
     "location": "3D View > Sidebar > MCP",
     "description": "Run and manage the local Blender MCP bridge",
@@ -29,12 +28,22 @@ bl_info = {
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 9876
+MAX_CLIENT_WORKERS = 16
 
 _jobs = queue.Queue()
 _server_socket: Optional[socket.socket] = None
 _server_thread: Optional[threading.Thread] = None
 _stopping = threading.Event()
+_client_slots = threading.BoundedSemaphore(MAX_CLIENT_WORKERS)
 _settings_path = ""
+_bind_host = HOST
+_bind_port = DEFAULT_PORT
+
+
+def _configured_bind_address():
+    host = SETTINGS.get("host") or HOST
+    port = SETTINGS.get("port") or DEFAULT_PORT
+    return str(host), int(port)
 
 
 def _load_settings():
@@ -70,6 +79,12 @@ def _sync_preferences_from_file():
         prefs.keep_alive = SETTINGS["keep_alive"]
         prefs.allow_python_execution = SETTINGS["allow_python_execution"]
         prefs.allow_background_python = SETTINGS.get("allow_background_python", False)
+        prefs.server_host = SETTINGS.get("host", HOST)
+        prefs.server_port = int(SETTINGS.get("port", DEFAULT_PORT))
+        prefs.connect_timeout_seconds = int(SETTINGS.get("connect_timeout_seconds", 15))
+        prefs.response_timeout_seconds = int(SETTINGS.get("response_timeout_seconds", 30))
+        prefs.main_thread_timeout_seconds = int(SETTINGS.get("main_thread_timeout_seconds", 25))
+        prefs.retry_attempts = int(SETTINGS.get("retry_attempts", 1))
     finally:
         STATE["loading_settings"] = False
 
@@ -77,14 +92,39 @@ def _sync_preferences_from_file():
 def _preferences_changed(self, context):
     if STATE["loading_settings"]:
         return
+    previous_host, previous_port = _configured_bind_address()
     SETTINGS["auto_run"] = bool(self.auto_run)
     SETTINGS["keep_alive"] = bool(self.keep_alive)
     SETTINGS["allow_python_execution"] = bool(self.allow_python_execution)
     SETTINGS["allow_background_python"] = bool(self.allow_background_python)
+    host = str(getattr(self, "server_host", HOST)).strip()
+    SETTINGS["host"] = host[:255] if host else HOST
+    port = getattr(self, "server_port", DEFAULT_PORT)
+    SETTINGS["port"] = int(port) if 1 <= int(port) <= 65535 else DEFAULT_PORT
+    for key in (
+        "connect_timeout_seconds",
+        "response_timeout_seconds",
+        "main_thread_timeout_seconds",
+        "retry_attempts",
+    ):
+        value = getattr(self, key, SETTINGS.get(key))
+        if isinstance(value, int) and not isinstance(value, bool):
+            SETTINGS[key] = value
     _save_settings()
     if self.auto_run and not STATE["desired_running"]:
         STATE["desired_running"] = True
         STATE["next_retry"] = 0.0
+        try:
+            _start_server()
+        except OSError as exc:
+            STATE["error"] = str(exc)
+    elif (
+        _server_thread
+        and _server_thread.is_alive()
+        and (previous_host, previous_port) != _configured_bind_address()
+    ):
+        _stop_server()
+        STATE["desired_running"] = True
         try:
             _start_server()
         except OSError as exc:
@@ -106,32 +146,53 @@ def _run_job(job):
 
 
 def _serve_client(conn):
+    request_id = None
     with conn:
-        conn.settimeout(2)
-        data = bytearray()
         try:
+            conn.settimeout(5)
+            data = bytearray()
             while not data.endswith(b"\n"):
                 block = conn.recv(65536)
                 if not block:
                     return
                 data.extend(block)
                 if len(data) > 1_000_000:
-                    return
-            request_id, method, params = decode_request(bytes(data).rstrip(b"\n"))
-            job = {"method": method, "params": params, "done": threading.Event()}
+                    raise ValueError("Request exceeds the 1 MB protocol limit.")
+            request_id, method, params, token = decode_request(bytes(data).rstrip(b"\n"))
+            if not verify_token(token, SETTINGS.get("auth_token", "")):
+                conn.sendall(encode_response(request_id, error="PermissionError: Authentication failed."))
+                return
+            job = {"method": method, "params": params, "done": threading.Event(), "expired": False}
             _jobs.put(job)
-            if not job["done"].wait(25):
+            timeout = float(SETTINGS.get("main_thread_timeout_seconds", 25))
+            if not job["done"].wait(timeout):
+                job["expired"] = True
                 encoded = encode_response(request_id, error="Timed out waiting for Blender's main thread.")
             elif "error" in job:
                 encoded = encode_response(request_id, error=job["error"])
             else:
-                encoded = encode_response(request_id, result=job["result"])
+                try:
+                    encoded = encode_response(request_id, result=job["result"])
+                except (TypeError, ValueError) as exc:
+                    encoded = encode_response(
+                        request_id,
+                        error=f"SerializationError: Bridge result is not valid JSON: {exc}",
+                    )
             conn.sendall(encoded)
         except Exception as exc:
             try:
-                conn.sendall((json.dumps({"error": f"{type(exc).__name__}: {exc}"}) + "\n").encode())
+                conn.sendall(
+                    encode_response(request_id, error=f"{type(exc).__name__}: {exc}")
+                )
             except OSError:
                 pass
+
+
+def _run_client_worker(conn):
+    try:
+        _serve_client(conn)
+    finally:
+        _client_slots.release()
 
 
 def _server_loop(sock):
@@ -142,21 +203,41 @@ def _server_loop(sock):
             continue
         except OSError:
             break
-        _serve_client(conn)
+        if not _client_slots.acquire(blocking=False):
+            try:
+                conn.close()
+            except OSError:
+                pass
+            continue
+        worker = threading.Thread(
+            target=_run_client_worker,
+            args=(conn,),
+            name="BlenderMCPClient",
+            daemon=True,
+        )
+        try:
+            worker.start()
+        except RuntimeError:
+            _client_slots.release()
+            try:
+                conn.close()
+            except OSError:
+                pass
 
 
 def _start_server():
-    global _server_socket, _server_thread
+    global _server_socket, _server_thread, _bind_host, _bind_port
     if _server_thread and _server_thread.is_alive():
-        STATE["status"] = f"Running on {HOST}:{DEFAULT_PORT}"
+        STATE["status"] = f"Running on {_bind_host}:{_bind_port}"
         return
 
     _stopping.clear()
+    host, port = _configured_bind_address()
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
-        sock.bind((HOST, DEFAULT_PORT))
-        sock.listen(8)
+        sock.bind((host, port))
+        sock.listen(16)
         sock.settimeout(0.5)
     except OSError as exc:
         sock.close()
@@ -164,10 +245,11 @@ def _start_server():
         STATE["error"] = str(exc)
         raise
 
+    _bind_host, _bind_port = host, port
     _server_socket = sock
     _server_thread = threading.Thread(target=_server_loop, args=(sock,), name="BlenderMCPBridge", daemon=True)
     _server_thread.start()
-    STATE["status"] = f"Running on {HOST}:{DEFAULT_PORT}"
+    STATE["status"] = f"Running on {host}:{port}"
     STATE["error"] = ""
 
 
@@ -204,6 +286,11 @@ def _manager_tick():
             job = _jobs.get_nowait()
         except queue.Empty:
             break
+        if job.get("expired"):
+            job["result"] = None
+            job["error"] = "Timed out waiting for Blender's main thread."
+            job["done"].set()
+            continue
         _run_job(job)
 
     return 0.1
@@ -241,15 +328,74 @@ class BLENDERMCP_AddonPreferences(bpy.types.AddonPreferences):
         default=False,
         update=_preferences_changed,
     )
+    server_host: StringProperty(
+        name="Host",
+        description="Loopback host address for the bridge listener; keep 127.0.0.1 for local-only access",
+        default="127.0.0.1",
+        maxlen=255,
+        update=_preferences_changed,
+    )
+    server_port: IntProperty(
+        name="Port",
+        description="TCP port for the local MCP bridge listener",
+        default=9876,
+        min=1,
+        max=65535,
+        update=_preferences_changed,
+    )
+    connect_timeout_seconds: IntProperty(
+        name="Connect timeout (seconds)",
+        description="How long the MCP client waits when connecting to Blender",
+        default=15,
+        min=1,
+        max=300,
+        update=_preferences_changed,
+    )
+    response_timeout_seconds: IntProperty(
+        name="Response timeout (seconds)",
+        description="How long the MCP client waits for a response from Blender",
+        default=30,
+        min=1,
+        max=3600,
+        update=_preferences_changed,
+    )
+    main_thread_timeout_seconds: IntProperty(
+        name="Main-thread timeout (seconds)",
+        description="How long the add-on waits for Blender's main thread to execute a queued operation",
+        default=25,
+        min=1,
+        max=3600,
+        update=_preferences_changed,
+    )
+    retry_attempts: IntProperty(
+        name="Connection retries",
+        description="Number of additional connection attempts by the MCP client",
+        default=1,
+        min=0,
+        max=5,
+        update=_preferences_changed,
+    )
+
     def draw(self, context):
         layout = self.layout
         layout.prop(self, "auto_run")
         layout.prop(self, "keep_alive")
         layout.prop(self, "allow_python_execution")
         layout.prop(self, "allow_background_python")
+        connection = layout.box()
+        connection.label(text="Connection")
+        row = connection.row()
+        row.prop(self, "server_host")
+        row.prop(self, "server_port")
+        row = connection.row()
+        row.prop(self, "connect_timeout_seconds")
+        row.prop(self, "response_timeout_seconds")
+        row = connection.row()
+        row.prop(self, "main_thread_timeout_seconds")
+        row.prop(self, "retry_attempts")
         _draw_controls(layout, context)
         if _settings_path:
-            layout.label(text="Saved in Blender user config: mcp-settings.json", icon="FILE_TEXT")
+            layout.label(text="Saved in shared config: blender_mcp_bridge/mcp-settings.json", icon="FILE_TEXT")
 
 
 class BLENDERMCP_PT_panel(bpy.types.Panel):
@@ -271,6 +417,8 @@ class BLENDERMCP_PT_panel(bpy.types.Panel):
             box.prop(prefs, "keep_alive")
             box.prop(prefs, "allow_python_execution")
             box.prop(prefs, "allow_background_python")
+            box.label(text=f"Listener address: {_bind_host}:{_bind_port}")
+            box.label(text="Authentication token: stored in shared settings")
         _draw_controls(layout, context)
 
 
@@ -351,6 +499,7 @@ _CLASSES = (
 def register():
     global _settings_path
     _load_settings()
+    _configured_bind_address()
     for cls in _CLASSES:
         bpy.utils.register_class(cls)
     _sync_preferences_from_file()

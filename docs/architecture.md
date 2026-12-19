@@ -19,7 +19,7 @@ flowchart LR
 
 | Component | Location | Responsibility |
 | --- | --- | --- |
-| MCP tool definitions | `src/blender_mcp/server.py` | Exposes typed scene tools and starts the stdio transport. |
+| MCP tool definitions | `src/blender_mcp/tools/` | Defines 81 typed capability tools and registers the stdio server. |
 | Socket client | `src/blender_mcp/bridge.py` | Sends one request per TCP connection, validates response IDs, and translates transport errors. |
 | Background Blender runner | `src/blender_mcp/background.py` | Validates `.blend` paths, launches Blender without a shell, bounds output, enforces a timeout, and returns structured results. |
 | Blender extension/add-on | `addon/blender_mcp_bridge/__init__.py` | Listens on loopback, queues work for Blender's main thread, manages settings and listener lifecycle. |
@@ -34,6 +34,8 @@ flowchart LR
 4. Blender's listener thread parses the request and puts a job into a thread-safe queue. It does not call `bpy` from that worker thread.
 5. A persistent `bpy.app.timers` callback drains the queue on Blender's main thread and invokes the allow-listed handler.
 6. The response is sent to the MCP process, which returns it to the host.
+
+Rendering tools use the same background process path as background/file tools, but execute a fixed allow-listed script rather than user-supplied Python. They write a temporary PNG beside the destination, protect existing files unless overwrite is explicitly requested, and publish the final file only after Blender succeeds. Temporary render settings are process-local and never saved to the `.blend` file.
 
 Background tools take a separate path: the MCP server resolves a Blender executable and starts it with `--background`, `--factory-startup`, `--disable-autoexec`, the selected `.blend` file, and a temporary runner script. Factory startup prevents the user's enabled add-ons from loading in the isolated child process. A read-only summary runs a fixed script. Arbitrary background Python requires the shared **Allow background Python** setting, which defaults off. The child process does not save the file automatically; it is killed if cancelled or if its configured timeout expires.
 

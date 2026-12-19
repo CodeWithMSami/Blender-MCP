@@ -2,6 +2,21 @@
 
 Notable changes are recorded here. This project follows Semantic Versioning; release tags use the form `vMAJOR.MINOR.PATCH`.
 
+## [Unreleased]
+
+- Expand the MCP/add-on surface to 81 typed tools across scenes, objects, collections, primitives, mesh editing, materials and nodes, modifiers, lights/cameras/world, animation/timeline, rendering/screenshots, files/import/export, and system inspection.
+- Add runtime Blender-version and capability detection plus 3.x/4.x compatibility wrappers.
+- Add shared authentication tokens, bounded protocol payloads, main-thread operation dispatch, and explicit unsandboxed Python confirmation.
+- Add blend-file diagnostics and bounded background-executable/privilege handling.
+- Add fake-Blender and end-to-end fake executable test coverage, plus practical MCP host and scene/render workflow examples.
+- Preserve background PNG rendering for full scenes and bounded thumbnails with overwrite protection, timeout, cancellation, and progress reporting.
+
+## [0.6.0] - 2026-12-19
+
+- Release the advanced 81-tool interactive/background capability set for Blender 3.x and 4.2+ packaging.
+- Preserve shared authentication, main-thread dispatch, bounded inputs/output, opt-in unsandboxed Python, file protection, and background jobs.
+- Add practical examples and honest compatibility/testing records.
+
 ## [0.5.0] - 2026-12-17
 
 - Add asynchronous background Blender jobs with progress reporting, status polling, timeout, cancellation, and bounded job retention.

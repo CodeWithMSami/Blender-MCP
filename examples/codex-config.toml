@@ -1,0 +1,7 @@
+# Codex user configuration: ~/.codex/config.toml
+# Replace the absolute paths with your project and Blender executable paths.
+[mcp_servers.blender]
+command = "/absolute/path/to/Blender_MCP/.venv/bin/blender-mcp"
+args = []
+cwd = "/absolute/path/to/Blender_MCP"
+env = { BLENDER_EXECUTABLE = "/absolute/path/to/blender" }
