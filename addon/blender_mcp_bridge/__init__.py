@@ -11,7 +11,7 @@ import bpy
 from bpy.props import BoolProperty, IntProperty, StringProperty
 
 from .operations import handle_request
-from .protocol import decode_request, encode_response, verify_token
+from . import protocol as addon_protocol
 from . import settings as addon_settings
 from .settings import SETTINGS, STATE, load_settings, save_settings
 
@@ -158,23 +158,31 @@ def _serve_client(conn):
                 data.extend(block)
                 if len(data) > 1_000_000:
                     raise ValueError("Request exceeds the 1 MB protocol limit.")
-            request_id, method, params, token = decode_request(bytes(data).rstrip(b"\n"))
-            if not verify_token(token, SETTINGS.get("auth_token", "")):
-                conn.sendall(encode_response(request_id, error="PermissionError: Authentication failed."))
+            required_protocol_exports = ("decode_request", "encode_response", "verify_token")
+            missing_exports = [name for name in required_protocol_exports if not callable(getattr(addon_protocol, name, None))]
+            if missing_exports:
+                raise RuntimeError(
+                    "Blender MCP add-on protocol is out of date or mixed; missing: "
+                    + ", ".join(missing_exports)
+                    + ". Reinstall the matching Blender MCP archive and restart Blender."
+                )
+            request_id, method, params, token = addon_protocol.decode_request(bytes(data).rstrip(b"\n"))
+            if not addon_protocol.verify_token(token, SETTINGS.get("auth_token", "")):
+                conn.sendall(addon_protocol.encode_response(request_id, error="PermissionError: Authentication failed."))
                 return
             job = {"method": method, "params": params, "done": threading.Event(), "expired": False}
             _jobs.put(job)
             timeout = float(SETTINGS.get("main_thread_timeout_seconds", 25))
             if not job["done"].wait(timeout):
                 job["expired"] = True
-                encoded = encode_response(request_id, error="Timed out waiting for Blender's main thread.")
+                encoded = addon_protocol.encode_response(request_id, error="Timed out waiting for Blender's main thread.")
             elif "error" in job:
-                encoded = encode_response(request_id, error=job["error"])
+                encoded = addon_protocol.encode_response(request_id, error=job["error"])
             else:
                 try:
-                    encoded = encode_response(request_id, result=job["result"])
+                    encoded = addon_protocol.encode_response(request_id, result=job["result"])
                 except (TypeError, ValueError) as exc:
-                    encoded = encode_response(
+                    encoded = addon_protocol.encode_response(
                         request_id,
                         error=f"SerializationError: Bridge result is not valid JSON: {exc}",
                     )
@@ -182,7 +190,7 @@ def _serve_client(conn):
         except Exception as exc:
             try:
                 conn.sendall(
-                    encode_response(request_id, error=f"{type(exc).__name__}: {exc}")
+                    addon_protocol.encode_response(request_id, error=f"{type(exc).__name__}: {exc}")
                 )
             except OSError:
                 pass

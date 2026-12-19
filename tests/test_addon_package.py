@@ -49,6 +49,9 @@ class AddonPackageTests(unittest.TestCase):
                 protocol_name = prefix + "protocol.py"
                 protocol = package.read(protocol_name).decode("utf-8")
                 self.assertIn("def verify_token", protocol)
+                init = package.read(prefix + "__init__.py").decode("utf-8")
+                self.assertNotIn("from .protocol import decode_request", init)
+                self.assertIn("from . import protocol as addon_protocol", init)
 
 
 if __name__ == "__main__":
