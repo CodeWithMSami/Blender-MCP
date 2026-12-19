@@ -84,6 +84,8 @@ Paths are expanded and converted to absolute paths. Save/export paths require an
 
 ## Background Blender files and jobs
 
+These tools do not use the interactive JSON socket. They start or poll separate Blender processes directly from `src/blender_mcp/background.py` and `src/blender_mcp/jobs.py`.
+
 - `get_blendfile_summary_datablocks` — fixed read-only `.blend` summary; no save and no Python opt-in.
 - `get_blendfile_diagnostics` — fixed read-only external-reference, library, file metadata, and missing-file inspection.
 - `execute_blender_code_for_cli` — unsandboxed Python against a `.blend` in a separate background process.

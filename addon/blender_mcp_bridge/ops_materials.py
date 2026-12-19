@@ -343,7 +343,7 @@ def set_material_node_input(params):
         "material": mat.name,
         "node": node.name,
         "input": socket.name,
-        "value": socket.default_value,
+        "value": json_safe(socket.default_value),
     })
 
 
