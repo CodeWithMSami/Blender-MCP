@@ -468,6 +468,12 @@ class LightingCameraWorldTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, expected):
                     run("configure_light", params)
 
+    def test_light_and_camera_creation_use_blender_36_compatible_object_api(self):
+        light = run("create_light", {"name": "Audit Light", "light_type": "AREA", "location": [1, 2, 3]})
+        self.assertEqual(light["object"]["name"], "Audit Light")
+        camera = run("create_camera", {"name": "Audit Camera", "location": [4, 5, 6]})
+        self.assertEqual(camera["object"]["name"], "Audit Camera")
+
     def test_camera_creation_aiming_and_configuration(self):
         initial = run("list_cameras")
         self.assertEqual(initial["active_camera"], "Camera")

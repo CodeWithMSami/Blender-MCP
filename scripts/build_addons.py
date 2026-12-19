@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "addon" / "blender_mcp_bridge"
 OUTPUT = ROOT / "dist"
 ADDON_NAME = "blender_mcp_bridge"
-VERSION = "0.6.0"
+VERSION = "0.6.1"
 LEGACY_BLENDER_MAJOR = 3
 EXTENSION_BLENDER_MAJOR = 4
 

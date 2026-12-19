@@ -6,7 +6,7 @@ from .compat import runtime_info
 from .validation import json_safe
 
 
-ADDON_VERSION = "0.6.0"
+ADDON_VERSION = "0.6.1"
 
 
 def blender_info(params):
