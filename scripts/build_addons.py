@@ -19,6 +19,8 @@ def add_file(archive: ZipFile, source: Path, archive_name: str) -> None:
 
 def add_package(archive: ZipFile, package_root: Path, archive_prefix: str) -> None:
     for source in sorted(package_root.rglob("*.py")):
+        if any(part in {"__pycache__", ".pytest_cache"} for part in source.parts):
+            continue
         relative = source.relative_to(package_root)
         archive_name = str(Path(archive_prefix) / relative) if archive_prefix else str(relative)
         add_file(archive, source, archive_name)
