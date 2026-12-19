@@ -18,12 +18,13 @@ MAX_ACTIVE_JOBS = 8
 
 
 class _Job:
-    def __init__(self, blend_file, code, blender_executable, timeout_seconds):
+    def __init__(self, blend_file, code, blender_executable, timeout_seconds, require_opt_in):
         self.id = uuid.uuid4().hex
         self.blend_file = blend_file
         self.code = code
         self.blender_executable = blender_executable
         self.timeout_seconds = timeout_seconds
+        self.require_opt_in = require_opt_in
         self.started_at = time.time()
         self.finished_at = None
         self.state = "running"
@@ -45,8 +46,16 @@ class BackgroundJobManager:
         self._jobs: dict[str, _Job] = {}
         self._lock = threading.RLock()
 
-    def start(self, blend_file, code, blender_executable=None, timeout_seconds=120):
-        job = _Job(blend_file, code, blender_executable, timeout_seconds)
+    def start(
+        self,
+        blend_file,
+        code,
+        blender_executable=None,
+        timeout_seconds=120,
+        *,
+        _require_opt_in=True,
+    ):
+        job = _Job(blend_file, code, blender_executable, timeout_seconds, _require_opt_in)
         with self._lock:
             active = sum(item.state == "running" for item in self._jobs.values())
             if active >= MAX_ACTIVE_JOBS:
@@ -87,13 +96,18 @@ class BackgroundJobManager:
                         pass
 
         try:
+            options = {
+                "_process_started": process_started,
+                "_progress_path": str(job.progress_path),
+            }
+            if not job.require_opt_in:
+                options["_require_opt_in"] = False
             result = execute_background_code(
                 job.blend_file,
                 job.code,
                 job.blender_executable,
                 job.timeout_seconds,
-                _process_started=process_started,
-                _progress_path=str(job.progress_path),
+                **options,
             )
             with job.lock:
                 if job.cancel_requested:
