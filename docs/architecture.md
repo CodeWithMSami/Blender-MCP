@@ -19,7 +19,7 @@ flowchart LR
 
 | Component | Location | Responsibility |
 | --- | --- | --- |
-| MCP tool definitions | `src/blender_mcp/server.py` | Exposes typed scene tools and starts the stdio transport. |
+| MCP tool definitions | `src/blender_mcp/tools/` | Defines 81 typed capability tools and registers the stdio server. |
 | Socket client | `src/blender_mcp/bridge.py` | Sends one request per TCP connection, validates response IDs, and translates transport errors. |
 | Background Blender runner | `src/blender_mcp/background.py` | Validates `.blend` paths, launches Blender without a shell, bounds output, enforces a timeout, and returns structured results. |
 | Blender extension/add-on | `addon/blender_mcp_bridge/__init__.py` | Listens on loopback, queues work for Blender's main thread, manages settings and listener lifecycle. |

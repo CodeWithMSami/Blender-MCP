@@ -1,176 +1,124 @@
 # MCP tool reference
 
-The server exposes twelve tools. Interactive arbitrary Python execution requires the Blender add-on setting **Allow Python execution**. Background arbitrary Python execution requires **Allow background Python** in Blender MCP Preferences or `"allow_background_python": true` in the shared settings file. Resources and prompts are not currently exposed.
+The server exposes 81 typed MCP tools organized by Blender capability. Interactive arbitrary Python execution requires **Allow Python execution** and a per-call `confirm_unsandboxed=true`. Background arbitrary Python requires **Allow background Python** and the same per-call confirmation. Resources and prompts are not currently exposed.
 
-## `get_scene_summary`
+## Safety labels
 
-Returns summary information for the active scene.
+Tool metadata distinguishes read-only tools, mutations, destructive operations, and external/file or process operations. Destructive, file, render, screenshot, import/export, and unsandboxed execution tools need deliberate inputs. Existing outputs are protected unless an `overwrite=true` argument is supplied where the tool offers one.
 
-**Inputs:** none.
+## Scene and Blender inspection
 
-**Result:**
+- `get_blender_info` — connected Blender runtime, Python/platform details, binary path, background state, and compatibility flags.
+- `get_scene_summary` — active scene name, object count, and render dimensions.
+- `list_scenes` — scenes, object counts, active state, camera, timeline, and engine.
+- `get_scene_details` — scene collections, world, camera, units, timeline, and render settings.
+- `get_scene_inventory` — bounded project-wide data-block inventory.
+- `get_file_info` — open file path, saved/dirty state, size, and Blender file version.
 
-```json
-{
-  "scene": "Scene",
-  "object_count": 3,
-  "render_resolution": [1920, 1080]
-}
-```
+## Objects and collections
 
-## `list_scene_objects`
+- `list_scene_objects`, `get_object_details`, `get_selected_objects`, `select_objects` — inspect and select scene objects.
+- `create_cube`, `duplicate_object`, `rename_object`, `delete_object` — create and manage objects.
+- `move_object`, `set_object_transform`, `set_object_visibility`, `set_object_parent` — transform, visibility, and hierarchy changes.
+- `list_collections`, `create_collection`, `delete_collection` — collection lifecycle.
+- `move_object_to_collection`, `unlink_object_from_collection` — collection membership.
 
-Lists objects in the active scene. Each result contains `name`, `type`, `location`, `rotation_euler`, and `scale`. Transform values are in Blender units and radians as supplied by Blender.
+## Geometry and edit operations
 
-**Inputs:** none.
+- `create_primitive` — pure-Python stable mesh generators for plane, cube, UV sphere, Icosphere, cylinder, cone, and torus.
+- `get_mesh_info` — bounded mesh and optional geometry inspection.
+- `set_mesh_vertex` — set a vertex coordinate.
+- `add_mesh_geometry`, `add_mesh_edges` — append bounded geometry and edges.
+- `delete_mesh_vertices`, `delete_mesh_edges`, `delete_mesh_faces` — bounded mesh deletion.
+- `mesh_operation` — subdivide, triangulate, recalculate normals, remove doubles, bevel, or extrude faces.
+- `set_object_mode` — switch between interactive OBJECT and EDIT mode.
 
-## `create_cube`
+All mesh inputs are bounded and indices are validated against the current mesh. Geometry operations use Blender's main-thread add-on queue.
 
-Creates and links a cube mesh into the active scene collection.
+## Materials and nodes
 
-| Input | Type | Default | Constraints |
-| --- | --- | --- | --- |
-| `name` | string | `MCP Cube` | 1–128 characters after trimming. Blender may suffix duplicate object names. |
-| `size` | number | `2.0` | Finite and from 0.01 through 1000 Blender units. |
-| `location` | number[3] | `[0, 0, 0]` | Three finite coordinates, each within ±1,000,000. |
+- `list_materials`, `create_material`, `update_material`, `delete_material` — material lifecycle and Principled BSDF properties.
+- `assign_material` — assign to an object or selected zero-based mesh face indices.
+- `list_material_nodes` — nodes, inputs/outputs, and links.
+- `add_material_node`, `remove_material_node` — node lifecycle.
+- `set_material_node_input`, `connect_material_nodes` — node values and graph links.
 
-**Example request:**
+Material node names and type ids are not guessed by the MCP server; `list_material_nodes` identifies the available nodes and socket names.
 
-```json
-{"name":"Review Cube","size":1.5,"location":[0,0,1]}
-```
+## Modifiers
 
-**Result:** the created object's actual name, type, and location.
+- `list_modifiers` — inspect modifier types and common settings.
+- `add_modifier` — add a modifier with validated settings.
+- `set_modifier_settings` — update a bounded allow-list of JSON-compatible modifier properties.
+- `apply_modifier` — apply with a version-compatible object context.
+- `remove_modifier` — remove without applying.
 
-## `move_object`
+## Lights, cameras, world, and render settings
 
-Sets the location of an existing object in the active scene. The lookup is by exact object name.
+- `list_lights`, `create_light`, `configure_light` — create and configure POINT, SUN, SPOT, and AREA lights.
+- `list_cameras`, `create_camera`, `configure_camera`, `aim_camera`, `set_active_camera` — camera and aiming operations.
+- `get_world_settings`, `set_world_background` — inspect/configure world Background nodes.
+- `get_render_settings`, `set_render_settings` — engine, resolution, format, transparency, and samples.
+- `capture_screenshot` — capture an interactive Blender window to PNG with overwrite protection.
 
-| Input | Type | Constraints |
-| --- | --- | --- |
-| `name` | string | Must match an object in the active scene. |
-| `location` | number[3] | Three finite coordinates, each within ±1,000,000. |
+`capture_screenshot` fails in background Blender because no interactive window exists.
 
-**Result:** the object's name and new location.
+## Animation and timeline
 
-## `execute_blender_code_for_cli`
+- `create_keyframe` — location, Euler/quaternion/axis-angle rotation, scale, visibility, or color keyframes.
+- `list_animation` — action and f-curve/keyframe inspection.
+- `delete_keyframe`, `clear_animation` — remove keyframes or animation data.
+- `set_animation_interpolation` — set interpolation for an object's keyframes.
+- `get_scene_timeline`, `set_scene_timeline` — frame range, current frame, FPS, and base FPS.
 
-Runs Python in a separate background Blender process after opening the specified `.blend` file. It does not save the file automatically. The supplied code is unsandboxed and can still save the file, access other files, or use the network.
+The frame and data-path ranges are validated in the add-on. Animation API shapes vary across Blender lines and are surfaced through bounded summaries.
 
-| Input | Type | Default | Constraints |
-| --- | --- | --- | --- |
-| `blend_file` | string | — | Existing `.blend` file path. |
-| `code` | string | — | Non-empty Python source, at most 100,000 UTF-8 bytes. |
-| `blender_executable` | string or null | null | Executable path; otherwise `BLENDER_EXECUTABLE` or `blender` on `PATH` is used. |
-| `timeout_seconds` | integer | `120` | From 1 through 3600 seconds. On timeout the background Blender process is killed. |
+## Project files
 
-Enable **Allow background Python** to use this tool. The shared `mcp-settings.json` is read by the MCP server and Blender add-on. The result includes the Blender version, captured stdout/stderr, truncation flags, and a JSON-safe `result` value if the script assigned to `result`. Output capture is limited to 100,000 characters per stream. The response reports `saved_automatically: false`; the tool itself does not save, but user code can explicitly call Blender save operations.
+- `save_blend_file` — save the open project or save-as with explicit overwrite protection.
+- `open_blend_file` — open a `.blend`; scripts are disabled and unsaved changes require `discard_unsaved=true`.
+- `export_scene` — GLB, glTF, FBX, OBJ, or USD export with format/operator compatibility fallbacks.
+- `import_scene` — GLB, glTF, FBX, OBJ, or USD import.
 
-Example code:
+Paths are expanded and converted to absolute paths. Save/export paths require an existing parent directory and supported extension. Import files must exist. Open/save operations do not silently ignore operator failures.
 
-```python
-result = {
-    "scene_names": [scene.name for scene in bpy.data.scenes],
-    "object_count": len(bpy.data.objects),
-}
-```
+## Background Blender files and jobs
 
-## `start_blender_job`
+- `get_blendfile_summary_datablocks` — fixed read-only `.blend` summary; no save and no Python opt-in.
+- `get_blendfile_diagnostics` — fixed read-only external-reference, library, file metadata, and missing-file inspection.
+- `execute_blender_code_for_cli` — unsandboxed Python against a `.blend` in a separate background process.
+- `start_blender_job` — start a background Python job and return a job ID.
+- `get_blender_job_status` — poll progress/result/error/cancellation state.
+- `cancel_blender_job` — request termination of a running process.
+- `render_viewport_to_path` — fixed-script full PNG render.
+- `render_thumbnail_to_path` — fixed-script proportional thumbnail PNG render, with a 64–2048 largest-dimension limit and Cycles sample cap of 16.
 
-Starts Python against an existing `.blend` file and returns a job ID immediately. The same **Allow background Python** setting required by `execute_blender_code_for_cli` must be enabled. At most eight jobs may run at once; each job has a timeout from 1 to 3600 seconds.
+Background jobs require a resolved Blender executable (`blender_executable`, `BLENDER_EXECUTABLE`, or `blender` on `PATH`). Blend files must exist and use `.blend`. Arbitrary background code is at most 100,000 UTF-8 bytes, uses at most 100,000 characters per captured stream, and runs with `--factory-startup --disable-autoexec`. It does not save the `.blend` automatically. Read-only diagnostics and summary scripts do not require the background Python opt-in.
 
-| Input | Type | Default | Constraints |
-| --- | --- | --- | --- |
-| `blend_file` | string | — | Existing `.blend` file path. |
-| `code` | string | — | Non-empty Python source, at most 100,000 UTF-8 bytes. |
-| `blender_executable` | string or null | null | Executable path; otherwise `BLENDER_EXECUTABLE` or `blender` on `PATH` is used. |
-| `timeout_seconds` | integer | `120` | From 1 through 3600 seconds. |
+## Privileged Python execution
 
-The initial result includes `job_id` and `state: "running"`. Job records are held in memory for the lifetime of the MCP server; completed records may be pruned once the 64-record limit is reached.
+`execute_blender_code` runs in the connected interactive Blender process. `execute_blender_code_for_cli` and `start_blender_job` run in background Blender processes. Both privilege classes require:
 
-For optional progress, call `mcp_progress(fraction, message)` from the submitted code. The fraction is clamped to the range 0–1, and the message is limited to 1,000 characters. For example:
+1. the matching add-on/shared setting opt-in;
+2. `confirm_unsandboxed=true` on the MCP call;
+3. an explicit user request reviewed by the caller.
 
-```python
-import time
+Python is unsandboxed, can modify or delete Blender data/files and access the network, and is not a security boundary. Assign JSON-compatible data to `result` for structured output. Infinity/NaN values are converted to safe representations where applicable.
 
-mcp_progress(0.25, "Preparing scene")
-time.sleep(0.5)
-mcp_progress(0.75, "Finishing")
-result = {"done": True}
-```
+## Background job lifecycle
 
-## `get_blender_job_status`
-
-Polls a job by ID. The result includes its state, latest reported progress, message, and elapsed seconds. Terminal states are `completed`, `failed`, and `cancelled`. Completed jobs also return the execution result; failed jobs return an error message.
-
-| Input | Type | Constraints |
-| --- | --- | --- |
-| `job_id` | string | ID returned by `start_blender_job`. |
-
-## `cancel_blender_job`
-
-Requests termination of a running job's Blender process. Poll `get_blender_job_status` until it reports `cancelled`; the cancellation response may still report `running` while the process exits. Calling cancel for a completed job returns its current terminal state without changing the result.
-
-| Input | Type | Constraints |
-| --- | --- | --- |
-| `job_id` | string | ID returned by `start_blender_job`. |
-
-## `get_blendfile_summary_datablocks`
-
-Opens an existing `.blend` file in background Blender and returns its Blender version, scene names, object totals by type, counts of major data-blocks, active scene, and render resolution. It runs a fixed read-only summary script, does not save changes, and does not require background Python opt-in.
-
-| Input | Type | Default | Constraints |
-| --- | --- | --- | --- |
-| `blend_file` | string | — | Existing `.blend` file path. |
-| `blender_executable` | string or null | null | Executable path; otherwise `BLENDER_EXECUTABLE` or `blender` on `PATH` is used. |
-
-## `render_viewport_to_path`
-
-Starts a full scene render of an existing `.blend` file in background Blender and returns a pollable job ID. The render uses the file's active scene camera and saved render settings, writes PNG only, does not save the `.blend` file, and uses a fixed script that does not require background Python opt-in. Poll `get_blender_job_status` for completion details.
-
-| Input | Type | Default | Constraints |
-| --- | --- | --- | --- |
-| `blend_file` | string | — | Existing `.blend` file path. |
-| `output_path` | string | — | `.png` path in an existing directory. |
-| `blender_executable` | string or null | null | Executable path; otherwise `BLENDER_EXECUTABLE` or `blender` on `PATH` is used. |
-| `timeout_seconds` | integer | `300` | From 1 through 3600 seconds. |
-| `overwrite` | boolean | `false` | Existing output is refused unless set to `true`. |
-
-## `render_thumbnail_to_path`
-
-Starts a proportional low-resolution PNG render capped to `max_dimension`. It preserves the scene aspect ratio and caps Cycles samples at 16. Output protection, timeout, and job behavior match `render_viewport_to_path`.
-
-| Input | Type | Default | Constraints |
-| --- | --- | --- | --- |
-| `blend_file` | string | — | Existing `.blend` file path. |
-| `output_path` | string | — | `.png` path in an existing directory. |
-| `blender_executable` | string or null | null | Executable path; otherwise `BLENDER_EXECUTABLE` or `blender` on `PATH` is used. |
-| `timeout_seconds` | integer | `120` | From 1 through 3600 seconds. |
-| `overwrite` | boolean | `false` | Existing output is refused unless set to `true`. |
-| `max_dimension` | integer | `512` | From 64 through 2048 pixels. |
+A job starts in `running` state and transitions to `completed`, `failed`, or `cancelled`. `progress` is a 0–1 value and `message` is bounded to 1,000 characters. Scripts may call `mcp_progress(fraction, message)`. The job timeout is 1–3600 seconds. The server allows eight active jobs and retains 64 job records, pruning completed records after the limit.
 
 ## Errors
 
-Invalid values, missing objects, unsupported internal methods, unavailable Blender listener, malformed responses, request-ID mismatches, and timeouts are returned as tool errors. A transport failure usually means Blender is closed, the add-on is disabled/stopped, the port is unavailable, or the MCP process cannot reach the Blender listener.
+Invalid values, missing files/objects, unsupported internal methods, authentication failures, unavailable Blender, malformed responses, request-ID mismatches, main-thread timeouts, and process timeouts are surfaced as tool errors. A transport failure normally means the add-on is stopped/disabled, the host/port changed, the shared auth token is stale, or Blender is unavailable.
 
-## Examples to request from an MCP host
+## MCP host examples
 
-- “Summarize the active Blender scene.”
-- “List the objects and their transforms.”
-- “Create a cube named `Review Cube` with size 1.5 at `[0, 0, 1]`.”
-- “Move `Review Cube` to `[2, 0, 1]`.”
-- “Summarize the data blocks in `/path/to/project.blend`.”
-- “In background Blender, inspect `/path/to/project.blend` and return the scene names.”
-
-
-## `execute_blender_code`
-
-Runs Python in the active Blender process. Input is a `code` string of at most 100,000 UTF-8 bytes. The add-on preference **Allow Python execution** must be enabled (off by default). The returned object contains captured `stdout`, `stderr`, truncation flags, and a JSON-safe `result` value if the script assigned to `result`.
-
-Execution is unsandboxed and can modify or delete Blender data and files, access the network, or hang Blender. Use only for code explicitly requested by the user and only with a trusted MCP client. See [Security](security.md).
-
-Assign a JSON-compatible value to `result` to return structured data:
-
-```python
-result = {"objects": [obj.name for obj in bpy.context.scene.objects]}
-```
+- “Summarize the active Blender scene and runtime.”
+- “List selected objects, collections, materials, and modifiers.”
+- “Create a UV sphere and assign a Principled BSDF material.”
+- “Add a camera and two lights, then set the timeline to 1–96 frames.”
+- “Save `/absolute/path/to/project.blend`, export GLB, and return file information.”
+- “Inspect and diagnose `/absolute/path/to/project.blend`.”
+- “Render a 512-pixel thumbnail with overwrite protection.”
