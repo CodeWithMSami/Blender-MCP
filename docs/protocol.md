@@ -6,7 +6,8 @@ Background file tools (`execute_blender_code_for_cli` and `get_blendfile_summary
 
 ## Transport contract
 
-- Address: `127.0.0.1:9876` by default.
+- Address: `127.0.0.1:9876` by default; the add-on preference can change host/port within the shared settings.
+- Authentication: shared token in `mcp-settings.json`; missing or mismatched tokens are rejected.
 - Transport: TCP, one request and one response per connection.
 - Framing: UTF-8 JSON followed by a newline (JSON Lines).
 - Maximum request and response payload size enforced by the client: 1,000,000 bytes.
@@ -16,7 +17,7 @@ Background file tools (`execute_blender_code_for_cli` and `get_blendfile_summary
 ## Request
 
 ```json
-{"id":"unique-request-id","method":"scene_summary","params":{}}
+{"id":"unique-request-id","method":"scene_summary","params":{},"token":"32-byte-url-safe-shared-token"}
 ```
 
 Fields:
@@ -27,7 +28,7 @@ Fields:
 | `method` | yes | An allow-listed method name. |
 | `params` | yes in current client | JSON object containing the method inputs. |
 
-Supported methods are `scene_summary`, `list_objects`, `create_cube`, `move_object`, and `execute_python` (the latter requires the add-on's **Allow Python execution** setting).
+The add-on exposes an allow-list of 73 handler methods covering scene/object/collection operations, primitives and mesh editing, materials and nodes, modifiers, lights/cameras/world, animation/timeline, rendering/screenshots, files/import/export, system information, and privileged Python execution.
 
 ## Success response
 
