@@ -155,4 +155,21 @@ def json_safe(value, depth=0, max_items=200, max_depth=8):
         return {str(key)[:256]: json_safe(item, depth + 1, max_items, max_depth) for key, item in items}
     if isinstance(value, (list, tuple, set)):
         return [json_safe(item, depth + 1, max_items, max_depth) for item in list(value)[:max_items]]
+    try:
+        length = len(value)
+    except (AttributeError, TypeError):
+        length = None
+    if length is not None:
+        try:
+            items = list(value)[:max_items]
+            if all(isinstance(item, (str, bool, int, float, type(None))) or hasattr(item, "__iter__") for item in items):
+                return [json_safe(item, depth + 1, max_items, max_depth) for item in items]
+        except (AttributeError, TypeError, ValueError):
+            pass
+    try:
+        result = float(value)
+        if math.isfinite(result):
+            return result
+    except (AttributeError, TypeError, ValueError):
+        pass
     return repr(value)[:1000]

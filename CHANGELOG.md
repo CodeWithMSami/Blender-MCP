@@ -11,13 +11,15 @@ Notable changes are recorded here. This project follows Semantic Versioning; rel
 - Add fake-Blender and end-to-end fake executable test coverage, plus practical MCP host and scene/render workflow examples.
 - Preserve background PNG rendering for full scenes and bounded thumbnails with overwrite protection, timeout, cancellation, and progress reporting.
 
-## [0.6.0] - 2026-12-19
+## [0.6.1] - 2026-12-19
 
-- Release the advanced 81-tool interactive/background capability set for Blender 3.x and 4.2+ packaging.
-- Preserve shared authentication, main-thread dispatch, bounded inputs/output, opt-in unsandboxed Python, file protection, and background jobs.
+- Release the 0.6.1 Blender 3.x and 4.2+ patch packages.
 - Fix add-on re-enable/disable lifecycle cleanup and guard registration against duplicate or partially missing Blender RNA classes.
-- Verify the 0.6.0 add-on import, registration, authenticated socket response, and disable/re-enable lifecycle against the real Blender 3.6.23 Linux binary.
-- Add practical examples and honest compatibility/testing records.
+- Fix Blender 3.6 light and camera object creation using positional object data.
+- Convert Blender vectors and node socket defaults to JSON-compatible arrays in material/node responses.
+- Verify real Blender 3.6.23 import, registration, authenticated socket response, and lifecycle behavior.
+- Add Blender 3.6 API compatibility and JSON serialization regression coverage.
+- Clarify the interactive socket versus background-process tool boundary in the documentation.
 
 ## [0.5.0] - 2026-12-17
 

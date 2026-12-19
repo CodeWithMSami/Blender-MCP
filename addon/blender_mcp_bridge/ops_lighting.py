@@ -151,7 +151,7 @@ def create_light(params):
     if light_type == "SPOT":
         data.spot_size = spot_size
         data.spot_blend = spot_blend
-    obj = bpy.data.objects.new(name=name, data=data)
+    obj = bpy.data.objects.new(name, data)
     scene.collection.objects.link(obj)
     obj.location = location
     obj.rotation_euler = rotation_euler
@@ -239,7 +239,7 @@ def create_camera(params):
         data.ortho_scale = ortho_scale
     data.clip_start = clip_start
     data.clip_end = clip_end
-    obj = bpy.data.objects.new(name=name, data=data)
+    obj = bpy.data.objects.new(name, data)
     scene.collection.objects.link(obj)
     obj.location = location
     obj.rotation_euler = final_rotation
