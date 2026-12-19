@@ -1,4 +1,4 @@
-"""Allow-listed Blender scene operations, all called on Blender's main thread."""
+"""Allow-listed Blender operations, all dispatched on Blender's main thread."""
 
 import contextlib
 import io
@@ -8,13 +8,24 @@ import traceback
 
 import bpy
 
+from . import (
+    ops_animation,
+    ops_files,
+    ops_geometry,
+    ops_lighting,
+    ops_materials,
+    ops_modifiers,
+    ops_objects,
+    ops_rendering,
+    ops_scene,
+    ops_system,
+)
 from .settings import SETTINGS
+from .validation import json_safe
 
 
 MAX_PYTHON_CODE_BYTES = 100_000
 MAX_CAPTURED_OUTPUT_CHARS = 100_000
-MAX_RESULT_ITEMS = 200
-MAX_RESULT_DEPTH = 8
 
 
 class _BoundedTextBuffer:
@@ -41,44 +52,23 @@ class _BoundedTextBuffer:
         return self._buffer.getvalue()
 
 
-def _vector(value, label):
-    if not isinstance(value, (list, tuple)) or len(value) != 3:
-        raise ValueError(f"{label} must contain exactly three numbers.")
-    vector = [float(component) for component in value]
-    if not all(math.isfinite(component) for component in vector):
-        raise ValueError(f"{label} must contain finite numbers.")
-    if any(abs(component) > 1_000_000 for component in vector):
-        raise ValueError(f"{label} components must be within +/- 1,000,000.")
-    return vector
-
-
-def _json_safe(value, depth=0):
-    if value is None or isinstance(value, (str, bool, int)):
-        return value
-    if isinstance(value, float):
-        return value if math.isfinite(value) else repr(value)
-    if depth >= MAX_RESULT_DEPTH:
-        return repr(value)[:1000]
-    if isinstance(value, dict):
-        items = list(value.items())[:MAX_RESULT_ITEMS]
-        return {str(key)[:256]: _json_safe(item, depth + 1) for key, item in items}
-    if isinstance(value, (list, tuple, set)):
-        return [_json_safe(item, depth + 1) for item in list(value)[:MAX_RESULT_ITEMS]]
-    return repr(value)[:1000]
-
-
 def _execute_python(params):
-    if not SETTINGS["allow_python_execution"]:
+    if not SETTINGS.get("allow_python_execution"):
         raise PermissionError(
             "Python execution is disabled. Review the risks, then enable "
             "'Allow Python execution' in the Blender MCP add-on settings."
+        )
+    if params.get("confirm_unsandboxed") is not True:
+        raise PermissionError(
+            "Python execution is unsandboxed. Re-run with confirm_unsandboxed=true only after "
+            "reviewing the code and accepting the risk."
         )
 
     code = params.get("code")
     if not isinstance(code, str) or not code.strip():
         raise ValueError("code must be a non-empty Python string.")
     if len(code.encode("utf-8")) > MAX_PYTHON_CODE_BYTES:
-        raise ValueError(f"code exceeds the {MAX_PYTHON_CODE_BYTES}-byte limit.")
+        raise ValueError("code exceeds the %d-byte limit." % MAX_PYTHON_CODE_BYTES)
 
     stdout = _BoundedTextBuffer(MAX_CAPTURED_OUTPUT_CHARS)
     stderr = _BoundedTextBuffer(MAX_CAPTURED_OUTPUT_CHARS)
@@ -92,86 +82,103 @@ def _execute_python(params):
         output = stdout.getvalue()
         error_output = stderr.getvalue()
         details = "\n".join(part for part in (output, error_output, traceback_text) if part)
-        raise RuntimeError(f"Blender Python execution failed ({type(exc).__name__}: {exc}).\n{details}") from exc
+        raise RuntimeError(
+            "Blender Python execution failed (%s: %s).\n%s" % (type(exc).__name__, exc, details)
+        ) from exc
 
     return {
         "stdout": stdout.getvalue(),
         "stderr": stderr.getvalue(),
         "stdout_truncated": stdout.truncated,
         "stderr_truncated": stderr.truncated,
-        "result": _json_safe(namespace.get("result")),
+        "result": json_safe(namespace.get("result")),
     }
 
 
-def _scene_summary(scene):
-    return {
-        "scene": scene.name,
-        "object_count": len(scene.objects),
-        "render_resolution": [scene.render.resolution_x, scene.render.resolution_y],
-    }
-
-
-def _list_objects(scene):
-    return [
-        {
-            "name": obj.name,
-            "type": obj.type,
-            "location": [round(float(value), 6) for value in obj.location],
-            "rotation_euler": [round(float(value), 6) for value in obj.rotation_euler],
-            "scale": [round(float(value), 6) for value in obj.scale],
-        }
-        for obj in scene.objects
-    ]
-
-
-def _create_cube(scene, params):
-    name = str(params.get("name", "MCP Cube")).strip()
-    size = float(params.get("size", 2.0))
-    location = _vector(params.get("location", [0, 0, 0]), "location")
-    if not name or len(name) > 128:
-        raise ValueError("name must contain 1 to 128 characters.")
-    if not math.isfinite(size) or not 0.01 <= size <= 1000:
-        raise ValueError("size must be between 0.01 and 1000 Blender units.")
-
-    half = size / 2.0
-    vertices = [
-        (-half, -half, -half), (half, -half, -half), (half, half, -half), (-half, half, -half),
-        (-half, -half, half), (half, -half, half), (half, half, half), (-half, half, half),
-    ]
-    faces = [
-        (0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1),
-        (1, 5, 6, 2), (2, 6, 7, 3), (4, 0, 3, 7),
-    ]
-    mesh = bpy.data.meshes.new(name + " Mesh")
-    mesh.from_pydata(vertices, [], faces)
-    mesh.update()
-    obj = bpy.data.objects.new(name, mesh)
-    scene.collection.objects.link(obj)
-    obj.location = location
-    return {"name": obj.name, "type": obj.type, "location": location}
-
-
-def _move_object(scene, params):
-    name = str(params.get("name", ""))
-    obj = scene.objects.get(name)
-    if obj is None:
-        raise ValueError(f"No object named {name!r} exists in the active scene.")
-    location = _vector(params.get("location"), "location")
-    obj.location = location
-    return {"name": obj.name, "location": location}
+_HANDLERS = {
+    "blender_info": ops_system.blender_info,
+    "scene_summary": ops_scene.scene_summary,
+    "list_scenes": ops_scene.list_scenes,
+    "scene_details": ops_scene.scene_details,
+    "scene_inventory": ops_scene.scene_inventory,
+    "list_objects": ops_objects.list_objects,
+    "create_cube": ops_objects.create_cube,
+    "move_object": ops_objects.move_object,
+    "object_details": ops_objects.get_object_details,
+    "set_object_transform": ops_objects.set_object_transform,
+    "rename_object": ops_objects.rename_object,
+    "delete_object": ops_objects.delete_object,
+    "duplicate_object": ops_objects.duplicate_object,
+    "set_object_visibility": ops_objects.set_object_visibility,
+    "set_object_parent": ops_objects.set_object_parent,
+    "list_collections": ops_scene.list_collections,
+    "create_collection": ops_scene.create_collection,
+    "delete_collection": ops_scene.delete_collection,
+    "move_object_to_collection": ops_scene.move_object_to_collection,
+    "unlink_object_from_collection": ops_scene.unlink_object_from_collection,
+    "select_objects": ops_scene.select_objects,
+    "get_selected_objects": ops_scene.get_selected_objects,
+    "create_primitive": ops_geometry.create_primitive,
+    "mesh_info": ops_geometry.get_mesh_info,
+    "set_mesh_vertex": ops_geometry.set_mesh_vertex,
+    "add_mesh_geometry": ops_geometry.add_mesh_geometry,
+    "add_mesh_edges": ops_geometry.add_mesh_edges,
+    "delete_mesh_edges": ops_geometry.delete_mesh_edges,
+    "delete_mesh_faces": ops_geometry.delete_mesh_faces,
+    "delete_mesh_vertices": ops_geometry.delete_mesh_vertices,
+    "mesh_operation": ops_geometry.mesh_operation,
+    "set_object_mode": ops_geometry.set_object_mode,
+    "list_materials": ops_materials.list_materials,
+    "create_material": ops_materials.create_material,
+    "update_material": ops_materials.update_material,
+    "delete_material": ops_materials.delete_material,
+    "assign_material": ops_materials.assign_material,
+    "list_material_nodes": ops_materials.list_material_nodes,
+    "add_material_node": ops_materials.add_material_node,
+    "set_material_node_input": ops_materials.set_material_node_input,
+    "connect_material_nodes": ops_materials.connect_material_nodes,
+    "remove_material_node": ops_materials.remove_material_node,
+    "list_modifiers": ops_modifiers.list_modifiers,
+    "add_modifier": ops_modifiers.add_modifier,
+    "set_modifier_settings": ops_modifiers.set_modifier_settings,
+    "apply_modifier": ops_modifiers.apply_modifier,
+    "remove_modifier": ops_modifiers.remove_modifier,
+    "list_lights": ops_lighting.list_lights,
+    "create_light": ops_lighting.create_light,
+    "configure_light": ops_lighting.configure_light,
+    "list_cameras": ops_lighting.list_cameras,
+    "create_camera": ops_lighting.create_camera,
+    "configure_camera": ops_lighting.configure_camera,
+    "aim_camera": ops_lighting.aim_camera,
+    "set_active_camera": ops_lighting.set_active_camera,
+    "get_world_settings": ops_lighting.get_world_settings,
+    "set_world_background": ops_lighting.set_world_background,
+    "create_keyframe": ops_animation.create_keyframe,
+    "list_animation": ops_animation.list_animation,
+    "delete_keyframe": ops_animation.delete_keyframe,
+    "set_animation_interpolation": ops_animation.set_animation_interpolation,
+    "clear_animation": ops_animation.clear_animation,
+    "get_scene_timeline": ops_animation.get_scene_timeline,
+    "set_scene_timeline": ops_animation.set_scene_timeline,
+    "get_render_settings": ops_rendering.get_render_settings,
+    "set_render_settings": ops_rendering.set_render_settings,
+    "capture_screenshot": ops_rendering.capture_screenshot,
+    "get_file_info": ops_files.get_file_info,
+    "save_blend_file": ops_files.save_blend_file,
+    "open_blend_file": ops_files.open_blend_file,
+    "export_scene": ops_files.export_scene,
+    "import_scene": ops_files.import_scene,
+    "execute_python": _execute_python,
+}
 
 
 def handle_request(method, params):
     """Dispatch an allow-listed method. This function always runs on Blender's main thread."""
-    scene = bpy.context.scene
-    handlers = {
-        "scene_summary": lambda: _scene_summary(scene),
-        "list_objects": lambda: _list_objects(scene),
-        "create_cube": lambda: _create_cube(scene, params),
-        "move_object": lambda: _move_object(scene, params),
-        "execute_python": lambda: _execute_python(params),
-    }
-    handler = handlers.get(method)
+    if not isinstance(method, str) or not method:
+        raise ValueError("Bridge method must be a non-empty string.")
+    if not isinstance(params, dict):
+        raise ValueError("Bridge params must be a JSON object.")
+    handler = _HANDLERS.get(method)
     if handler is None:
-        raise ValueError(f"Unsupported bridge method: {method!r}")
-    return handler()
+        raise ValueError("Unsupported bridge method: %r" % method)
+    return handler(params)

@@ -1,8 +1,10 @@
-"""Background render tools for saved Blender files."""
+"""Background render, render settings, and screenshot tools."""
+
+from blender_mcp.bridge import request
+from blender_mcp.tools._annotations import EXTERNAL, MUTATE
 
 from blender_mcp.rendering import start_thumbnail_render, start_viewport_render
 from mcp.types import ToolAnnotations
-
 
 def register_rendering_tools(mcp):
     @mcp.tool(
@@ -61,3 +63,40 @@ def register_rendering_tools(mcp):
             overwrite,
             max_dimension,
         )
+
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True))
+    def get_render_settings(scene_name: str | None = None) -> dict:
+        """Inspect the active scene render engine, resolution, format, and engine samples."""
+        return request("get_render_settings", {"scene_name": scene_name})
+
+    @mcp.tool(annotations=MUTATE)
+    def set_render_settings(
+        scene_name: str | None = None,
+        engine: str | None = None,
+        resolution_x: int | None = None,
+        resolution_y: int | None = None,
+        resolution_percentage: int | None = None,
+        film_transparent: bool | None = None,
+        file_format: str | None = None,
+        color_mode: str | None = None,
+        samples: int | None = None,
+        filepath: str | None = None,
+    ) -> dict:
+        """Update validated interactive scene render settings with engine-name compatibility mapping."""
+        return request("set_render_settings", {
+            "scene_name": scene_name,
+            "engine": engine,
+            "resolution_x": resolution_x,
+            "resolution_y": resolution_y,
+            "resolution_percentage": resolution_percentage,
+            "film_transparent": film_transparent,
+            "file_format": file_format,
+            "color_mode": color_mode,
+            "samples": samples,
+            "filepath": filepath,
+        })
+
+    @mcp.tool(annotations=EXTERNAL)
+    def capture_screenshot(output_path: str, overwrite: bool = False) -> dict:
+        """Capture the interactive Blender window to a PNG with overwrite protection."""
+        return request("capture_screenshot", {"output_path": output_path, "overwrite": overwrite})
