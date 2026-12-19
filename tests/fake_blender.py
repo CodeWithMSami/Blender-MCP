@@ -1652,11 +1652,16 @@ def install_fake_blender():
     bpy_utils._registered = []
 
     def register_class(cls):
+        if cls in bpy_utils._registered:
+            raise RuntimeError("Class already registered")
         bpy_utils._registered.append(cls)
+        cls.is_registered = True
 
     def unregister_class(cls):
-        if cls in bpy_utils._registered:
-            bpy_utils._registered.remove(cls)
+        if cls not in bpy_utils._registered:
+            raise RuntimeError("Class not registered")
+        bpy_utils._registered.remove(cls)
+        cls.is_registered = False
 
     def user_resource(resource, path=""):
         root = Path(state.user_config) / str(resource)

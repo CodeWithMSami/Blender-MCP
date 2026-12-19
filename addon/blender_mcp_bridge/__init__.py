@@ -501,7 +501,16 @@ def register():
     _load_settings()
     _configured_bind_address()
     for cls in _CLASSES:
-        bpy.utils.register_class(cls)
+        try:
+            if hasattr(cls, "is_registered") and cls.is_registered:
+                continue
+        except (AttributeError, RuntimeError):
+            pass
+        try:
+            bpy.utils.register_class(cls)
+        except RuntimeError as exc:
+            if "already registered" not in str(exc).lower():
+                raise
     _sync_preferences_from_file()
     _stopping.clear()
     STATE["desired_running"] = bool(SETTINGS["auto_run"])
@@ -521,4 +530,14 @@ def unregister():
     if bpy.app.timers.is_registered(_manager_tick):
         bpy.app.timers.unregister(_manager_tick)
     for cls in reversed(_CLASSES):
-        bpy.utils.unregister_class(cls)
+        try:
+            if hasattr(cls, "is_registered") and not cls.is_registered:
+                continue
+        except (AttributeError, RuntimeError):
+            pass
+        try:
+            bpy.utils.unregister_class(cls)
+        except RuntimeError as exc:
+            message = str(exc).lower()
+            if "missing bl_rna" not in message and "not registered" not in message:
+                raise

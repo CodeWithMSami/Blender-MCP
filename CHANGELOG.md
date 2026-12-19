@@ -15,6 +15,8 @@ Notable changes are recorded here. This project follows Semantic Versioning; rel
 
 - Release the advanced 81-tool interactive/background capability set for Blender 3.x and 4.2+ packaging.
 - Preserve shared authentication, main-thread dispatch, bounded inputs/output, opt-in unsandboxed Python, file protection, and background jobs.
+- Fix add-on re-enable/disable lifecycle cleanup and guard registration against duplicate or partially missing Blender RNA classes.
+- Verify the 0.6.0 add-on import, registration, authenticated socket response, and disable/re-enable lifecycle against the real Blender 3.6.23 Linux binary.
 - Add practical examples and honest compatibility/testing records.
 
 ## [0.5.0] - 2026-12-17

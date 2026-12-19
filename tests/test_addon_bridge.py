@@ -269,6 +269,15 @@ class AddonLifecycleTests(unittest.TestCase):
         self.assertFalse(addon.bpy.app.timers.is_registered(addon._manager_tick))
         self.assertNotIn(addon.BLENDERMCP_AddonPreferences, addon.bpy.utils._registered)
 
+    def test_register_and_unregister_are_idempotent(self):
+        with patch.object(addon, "_start_server"):
+            addon.register()
+            addon.register()
+        addon.unregister()
+        addon.unregister()
+        self.assertFalse(addon.bpy.app.timers.is_registered(addon._manager_tick))
+        self.assertFalse(addon.bpy.utils._registered)
+
     def test_preference_changes_are_validated_and_saved(self):
         prefs = SimpleNamespace(
             auto_run=False,

@@ -20,5 +20,6 @@ Before publishing a release, install the legacy package on a current Blender 3.x
 ## Recorded feature checks
 
 - Blender 3.6.23 Linux x64: background `.blend` summary, background Python with the shared setting off and on, job progress, completion, and cancellation all passed against temporary files. This record is from the existing project baseline, not the 0.6.0 expanded suite. Background runs use factory startup so they do not enable user add-ons. This does not replace the release matrix above; installed add-on UI, Blender 3.x and Blender 4.2+ interactive operations, and real rendering/screenshot operations still need separate manual verification.
-- External Python 3.11+ environment: the 150-test pytest/unittest suite and MCP 2.x SDK tool registry pass in the project environment. Fake Blender/bmesh/mathutils and fake executable suites verify control logic and process handling, not real Blender API behavior.
-- Real Blender 3.x and 4.x interactive compatibility: not yet claimed or verified in this environment because no Blender executable is available.
+- External Python 3.11+ environment: the 151-test pytest/unittest suite and MCP 2.x SDK tool registry pass in the project environment. Fake Blender/bmesh/mathutils and fake executable suites verify control logic and process handling, not real Blender API behavior.
+- Blender 3.6.23 Linux x64: addon import/registration, authenticated loopback socket, `blender_info`, listener status, and disable/re-enable lifecycle verified on the real 3.6.23 binary. Real interactive scene-edit, render, and screenshot operations still require GUI or API acceptance checks.
+- Real Blender 4.x interactive compatibility: not yet claimed or verified in this environment.
